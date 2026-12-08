@@ -70,3 +70,34 @@ describe('on the tree of spaces', () => {
     expect(existsSync(join(project, '.kehikot', 'modules'))).toBe(false)
   })
 })
+
+describe('a paper moved into the tree of spaces', () => {
+  /* The paper module's move: its epic folder copied to the epic's space, `moved.json` naming it. */
+  function paperMoved(): void {
+    moveToTree([['thesis']])
+    const at = join(project, '.kehikot', 'spaces', 'thesis', 'modules', 'paper', 'chapters')
+    mkdirSync(at, { recursive: true })
+    writeFileSync(join(at, '3_methods.tex'), '\\section{Design}\\label{sec:design}\n')
+    mkdirSync(join(project, '.kehikot', 'modules', 'paper'), { recursive: true })
+    writeFileSync(
+      join(project, '.kehikot', 'modules', 'paper', 'moved.json'),
+      JSON.stringify({ version: 1, at: '2026-12-09T00:00:00.000Z', moved: [{ from: '.kehikot/paper/thesis', to: '.kehikot/spaces/thesis/modules/paper' }] }),
+    )
+  }
+
+  test('an id stored before the move names the file where it is now', async () => {
+    const { filesNamed } = await import('../file/open.ts')
+    paperMoved()
+    expect(filesNamed(project, '.kehikot:paper:thesis:chapters:3_methods')).toEqual(['.kehikot/spaces/thesis/modules/paper/chapters/3_methods.tex'])
+  })
+
+  test('a path spelled from the paper is looked for in the epic space’s module folders', async () => {
+    const { placeIn, placeNamed } = await import('../file/open.ts')
+    paperMoved()
+    expect(placeIn(project, 'thesis', 'chapters/3_methods.tex', null, null)?.file).toBe('.kehikot/spaces/thesis/modules/paper/chapters/3_methods.tex')
+    expect(placeNamed(project, 'thesis', '.kehikot:paper:thesis:chapters:3_methods#sec:design')).toEqual({
+      section: '.kehikot:spaces:thesis:modules:paper:chapters:3_methods#sec:design',
+      other: null,
+    })
+  })
+})

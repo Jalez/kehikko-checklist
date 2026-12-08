@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-import { KEHIKOT_DIR, moduleDir, moduleFile, within } from 'kehikot-module-protocol'
-import { adoptRootFolder, projectOnTree } from 'kehikot-module-protocol/serve'
+import { KEHIKOT_DIR, moduleFile, within } from 'kehikot-module-protocol'
+import { rootModuleSpace } from 'kehikot-module-protocol/serve'
 
 import { ID } from './manifest.ts'
 
@@ -320,26 +320,24 @@ export function makeDir(projectPath: string | null | undefined): { dir: string |
  * the join for one of its files.
  *
  * Once the host has moved the project's `.kehikot` to the tree of spaces
- * (`projectOnTree`), it is Root's `.kehikot/modules/checklist/`: checklists are
+ * (`rootModuleSpace`, which asks `projectOnTree`), it is Root's `.kehikot/modules/checklist/`: checklists are
  * the whole project's, and the whole project is Root, a space like any other.
  * The flat `.kehikot/checklist/` moves in on the first read after that, once and
- * whole (`adoptRootFolder`: copied, read back, switched by `moved.json`), and is
+ * whole (the same call: copied, read back, switched by `moved.json`), and is
  * kept untouched for the person to remove. Before the move, and in a project an
  * older host keeps, it is the flat folder exactly as before. A move the protocol
  * refuses is a sentence, and nothing is read or written.
  *
- * `moduleDir` answers null only for an absent project and every caller here has
- * one — `projectRoot` returned a path. It throws rather than returning null for
- * a bad module id, which is the failure worth being loud about and cannot happen
- * from a constant.
+ * `rootModuleSpace` answers null only for an absent project and every caller
+ * here has one — `projectRoot` returned a path. It throws rather than returning
+ * null for a bad module id, which is the failure worth being loud about and
+ * cannot happen from a constant.
  */
 function ours(root: string): { dir: string; file: (name: string) => string } | { trouble: string } {
-  const space = projectOnTree(root) ? [] : undefined
-  if (space) {
-    const adopted = adoptRootFolder(root, ID)
-    if (adopted.outcome === 'refused') return { trouble: adopted.why }
-  }
-  return { dir: moduleDir(root, ID, space) as string, file: (name) => moduleFile(root, ID, name, space) as string }
+  const at = rootModuleSpace(root, ID)
+  if (at === null) return { trouble: 'There is no project.' }
+  if ('refused' in at) return { trouble: at.refused }
+  return { dir: at.dir, file: (name) => moduleFile(root, ID, name, at.space) as string }
 }
 
 /** One of this module's files (`<name>.json`, a constant) under a resolved project, wherever its folder is (`ours`); null when it cannot be had. */
