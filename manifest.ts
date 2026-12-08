@@ -296,6 +296,9 @@ export const MANIFEST: Manifest = manifestSchema.parse({
      or URL; the same key Kehikot's official list gives it. */
   icon: 'lucide:list-checks',
   version: VERSION,
+  /* The format of what this module keeps under `.kehikot/`. Raise it only in the release that first writes data an
+     older release cannot read. 2: on the tree of spaces, the lists are Root's (`ours` in `store.ts`). */
+  dataVersion: 2,
   /*
    * The granularity in this sentence is the thing that changed, so the sentence
    * changed with it. It used to say "or paper", which was true and is now too

@@ -1,10 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 
-import { latestRuns, moduleFile, type PublishedRun, type RunResultKind, type RunResultState } from 'kehikot-module-protocol'
+import { latestRuns, type PublishedRun, type RunResultKind, type RunResultState } from 'kehikot-module-protocol'
 import { readRuns } from 'kehikot-module-protocol/serve'
 
-import { ID } from '../manifest.ts'
-import { dataDir, fenced, makeDir } from '../store.ts'
+import { dataDir, fenced, makeDir, ownFile } from '../store.ts'
 import { serialise, writeAtomic } from './book.ts'
 
 export { RUN_STATE_WORDS, runItemText } from './run-words.ts'
@@ -96,7 +95,7 @@ export function runItemsOf(runs: readonly PublishedRun[], ref: string, hidden: R
 function hiddenPath(projectPath: string | null | undefined): { path: string; root: string } | null {
   const here = dataDir(projectPath)
   if (!here.dir || !here.root) return null
-  const path = moduleFile(here.root, ID, HIDDEN_FILE)
+  const path = ownFile(here.root, HIDDEN_FILE)
   if (!path) return null
   if (existsSync(path) && fenced(here.root, path)) return null
   return { path, root: here.root }
