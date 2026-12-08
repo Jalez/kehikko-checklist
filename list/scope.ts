@@ -1,5 +1,5 @@
 import { nameOf } from './aim.ts'
-import { MAX_TARGET_PART, part, type Target } from './targets.ts'
+import { instanceOf, MAX_TARGET_PART, part, type Target } from './targets.ts'
 import { ruleName } from './standing.ts'
 
 /**
@@ -452,6 +452,7 @@ export function labelOf(
     const on = kehikko?.key === target.kehikko && kehikko.name ? kehikko.name : `kehikko ${target.kehikko}`
     return `${nameOf(target.module)} on ${on}${target.epic ? ` · ${target.epic}` : ''}`
   }
+  if (target.kind === 'instance') return nameOf(instanceOf(target).module)
   if (target.kind === 'rule') return ruleName(target)
   if (!target.section) return 'the whole paper'
   if (outline) {

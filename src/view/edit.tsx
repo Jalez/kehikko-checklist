@@ -1,5 +1,7 @@
 import { useState } from 'react'
 
+import { instanceKey } from 'kehikot-module-protocol'
+
 import type { Edit, Held, Outline, Placed, Target } from '@/store/ask.ts'
 import { labelOf } from '../../list/scope.ts'
 import { targetKey, targetNoun } from '../../list/targets.ts'
@@ -80,6 +82,7 @@ export function EditView({
   heldTotal,
   modules = [],
   kehikko = null,
+  space = null,
   epic,
   selection,
   placed,
@@ -98,8 +101,10 @@ export function EditView({
   heldTotal?: number
   /** The other modules on this kehikko, by id: whose work this list can be said to be for. */
   modules?: string[]
-  /** The kehikko this page is on: where a list can be held against one module's container, whichever epic is open. */
+  /** The kehikko this page is on: what a container's row is called by. */
   kehikko?: { key?: string; name: string } | null
+  /** The space this container's instance is in (`[]` the project itself): where a list is held against a module's container. Null with none. */
+  space?: readonly string[] | null
   /** The epic the canvas is on, whose paper the files below belong to. */
   epic: string | null
   /** The references the canvas has selected, offered as targets. */
@@ -181,6 +186,7 @@ export function EditView({
         more={Math.max(0, (heldTotal ?? targets.length) - targets.length)}
         modules={modules}
         kehikko={kehikko}
+        space={space}
         epic={epic}
         selection={selection}
         placed={placed}
@@ -298,6 +304,7 @@ function Holding({
   more,
   modules,
   kehikko,
+  space,
   epic,
   selection,
   placed,
@@ -315,6 +322,7 @@ function Holding({
   more: number
   modules: string[]
   kehikko: { key?: string; name: string } | null
+  space: readonly string[] | null
   epic: string | null
   selection: string[]
   placed: Placed | null
@@ -372,18 +380,16 @@ function Holding({
         </div>
       ) : null}
 
-      {/* A module's container on this kehikko, whichever epic is open: for a
-          list about how a module's work is run in every epic
-          (Jalez/kehikko-checklist#27). Offered only where the host says which
-          kehikko this is by its key, which is what such a hold is kept under. */}
-      {kehikko?.key && modules.length ? (
-        <div className="flex flex-col gap-0.5" data-pick-kehikko={kehikko.key}>
+      {/* A module's container in this space, whatever kehikko shows it: its instance
+          (protocol 2.133.0), for a list about how a module's work is run here. */}
+      {space && modules.length ? (
+        <div className="flex flex-col gap-0.5" data-pick-space={space.join('/')}>
           <span className="text-[0.65rem] leading-4 text-muted-foreground">
-            On {kehikko.name || 'this kehikko'}, whichever epic is open
+            In {space.length ? 'this space' : 'the project'}, whatever kehikko shows it
           </span>
           <div className="flex flex-wrap gap-1">
             {moduleLabels(modules).map(({ id, label }) => {
-              const target: Target = { kind: 'kehikko', kehikko: kehikko.key as string, module: id, epic: null }
+              const target: Target = { kind: 'instance', instance: instanceKey([...space], id) }
               const on = isHeld(target)
               return (
                 <Button
@@ -397,8 +403,8 @@ function Holding({
                   className="max-w-full"
                   title={
                     on
-                      ? `Release ${label} on ${kehikko.name || 'this kehikko'}`
-                      : `Hold this list against ${label} on ${kehikko.name || 'this kehikko'}: it is in front whenever ${label} is, for every epic, and each epic keeps its own ticks`
+                      ? `Release ${label} in ${space.length ? 'this space' : 'the project'}`
+                      : `Hold this list against ${label} in ${space.length ? 'this space' : 'the project'}: it is in front whenever ${label} is here, whatever kehikko shows it`
                   }
                   onClick={() => toggle(target)}
                 >

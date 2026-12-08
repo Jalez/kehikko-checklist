@@ -5,6 +5,7 @@ import {
   contentStamp,
   dispositionSchema,
   projectPickResult,
+  spaceIdsOf,
   trackerReadingResult,
   type Disposition,
   type FilterGroup,
@@ -109,6 +110,13 @@ export interface Kehikot {
    * page is keyed by it — the per-kehikko pick went with `list/keep.ts`.
    */
   kehikko: Kehikko | null
+  /**
+   * The space this container's instance is in, by ids (`[]` the project itself, the root space), or
+   * null with no project. Since protocol 2.133.0 a list held against a module's container is held
+   * against its instance in this space (`list/targets.ts`), whatever kehikko shows it: the host's
+   * `context.instance` says the space when it sends one, else `context.space` does.
+   */
+  space: readonly string[] | null
   /**
    * What the canvas has picked out, as the host last said it.
    *
@@ -355,6 +363,8 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
   /* This kehikko's choice of checklist per type: kept by the host for this container, never in the browser. */
   const [keptChoices, setKeptChoices] = useKept<Record<string, string>>(host, 'choices', {}, (value) => typeof value === 'object' && value !== null && !Array.isArray(value))
   const kehikkoChoices = flattenChoice(keptChoices)
+  const spaceSaid = projectPath ? (context?.instance ? [...context.instance.space] : spaceIdsOf(context?.space ?? null)).join('/') : null
+  const space = useMemo(() => (spaceSaid === null ? null : spaceSaid === '' ? [] : spaceSaid.split('/')), [spaceSaid])
   const keepChoices = useCallback((next: Record<string, string>) => setKeptChoices(next), [setKeptChoices])
 
   /* The doorbell, read through a ref so the pump below is started once and always rings the newest one. */
@@ -483,6 +493,7 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
       projectPath,
       project,
       kehikko,
+      space,
       selection,
       passage,
       containers,
@@ -516,6 +527,7 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
       projectPath,
       project,
       kehikko,
+      space,
       selection,
       passage,
       containers,

@@ -102,7 +102,7 @@
  * itself when you work on the document is a checklist nobody will use twice.
  */
 
-import { KEHIKKO_KEY, MODULE_ID } from 'kehikot-module-protocol'
+import { KEHIKKO_KEY, MODULE_ID, readInstanceKey } from 'kehikot-module-protocol'
 
 import { migrateStanding, normalRoles, ruleName, ruleOf, ITEM_TYPES, NO_TASKS, ROLES, USABLE_TYPES, type ItemType, type Role } from './standing.ts'
 
@@ -155,6 +155,28 @@ export type Target =
    * there is one hold per pair however many epics have been run through it.
    */
   | { kind: 'kehikko'; kehikko: string; module: string; epic: string | null }
+  /**
+   * One module's container in one SPACE: its instance (protocol 2.133.0).
+   *
+   * ## Why the container is the space's now
+   *
+   * Since protocol 2.133.0 what a module holds for its container belongs to the space, not to the
+   * kehikko showing it: swapping a space's kehikko re-arranges the same instances. So a list about
+   * how a module's work is run is held against that module's instance in one space, by the protocol's
+   * instance key (`<space ids joined by '/'>:<module id>`, the root space being the empty path). A
+   * kehikko swap keeps the hold and its ticks; the same module in a sibling space is another instance.
+   *
+   * There is no epic beside it: the space is in the key, so a tick on the instance is a tick on that
+   * space's run of the container.
+   *
+   * ## The holds from before
+   *
+   * A list held against `kehikko` above, by an older release, is not moved and not removed. An
+   * instance that has no hold of its own reads, lazily, the older hold on the kehikko showing it, and
+   * that hold's ticks for the space's top-level id (`following` in `holding.ts`). A new hold is made
+   * against the instance (`mintable`).
+   */
+  | { kind: 'instance'; instance: string }
   /**
    * A RULE: every item of some types, read from some roles, across the project
    * or the refs one epic names (`list/standing.ts`). Jalez/kehikko-checklist#31
@@ -220,6 +242,8 @@ export function targetKey(target: Target): string {
   if (target.kind === 'kehikko') {
     return `kehikko:${target.kehikko}/${target.module}${target.epic ? `/${target.epic}` : ''}`
   }
+  /* The key last: it holds `/` between space ids, and nothing follows it to be told apart. */
+  if (target.kind === 'instance') return `instance:${target.instance}`
   return target.section ? `paper:${target.epic}/${target.section}` : `paper:${target.epic}`
 }
 
@@ -262,6 +286,7 @@ export function readKey(key: string): Target | null {
     const [stored] = migrateStanding([{ of, since: '' }])
     return { kind: 'rule', ...(ruleOf(stored!) as { types: ItemType[]; roles: Role[] }), epic: named }
   }
+  if (key.startsWith('instance:')) return readInstance(key.slice(9))
   if (key.startsWith('kehikko:')) {
     const [kehikko, module, epic, extra] = key.slice(8).split('/')
     if (extra !== undefined) return null
@@ -290,6 +315,25 @@ function readKehikko(input: { kehikko?: unknown; module?: unknown; epic?: unknow
   return { kind: 'kehikko', kehikko, module, epic }
 }
 
+/** An instance target from a key the protocol spells, or null. */
+function readInstance(raw: unknown): Extract<Target, { kind: 'instance' }> | null {
+  return typeof raw === 'string' && readInstanceKey(raw) ? { kind: 'instance', instance: raw } : null
+}
+
+/** The module and the space (by ids, `[]` the root) of an instance target. */
+export function instanceOf(target: Extract<Target, { kind: 'instance' }>): { module: string; space: string[] } {
+  return readInstanceKey(target.instance) ?? { module: target.instance, space: [] }
+}
+
+/**
+ * Whether a new hold may be made against a target. All but an older release's kehikko-and-module
+ * pair: a container is held against its instance in a space since protocol 2.133.0. An older pair
+ * stays readable, tickable and releasable; it is only never minted again.
+ */
+export function mintable(target: Target): boolean {
+  return target.kind !== 'kehikko'
+}
+
 /**
  * What holding or releasing a target holds or releases.
  *
@@ -315,12 +359,15 @@ export function readTarget(input: {
   section?: unknown
   kehikko?: unknown
   module?: unknown
+  instance?: unknown
   every?: unknown
   types?: unknown
   roles?: unknown
 }): Target | null {
   const ref = part(input.ref)
   if (ref) return { kind: 'ref', ref }
+  /* An instance named is a container in a space named: refused whole when it is not a key's spelling. */
+  if (given(input.instance)) return readInstance(input.instance)
   /* Some types of item × some roles — or Jalez/kehikko-checklist#31's `every`,
      which is that with any role — the epic beside it narrowing to the refs that
      epic names. Refused whole when it names no type it can use, rather than
@@ -358,6 +405,10 @@ export function targetName(target: Target): string {
     const where = `${target.module} on kehikko ${target.kehikko}`
     return target.epic ? `${where} · ${target.epic}` : `${where}, whichever epic is open`
   }
+  if (target.kind === 'instance') {
+    const { module, space } = instanceOf(target)
+    return `${module} in ${space.length ? `space ${space.join(' › ')}` : 'the project'}`
+  }
   return target.section ? `${target.epic} · ${target.section}` : `${target.epic} (the paper)`
 }
 
@@ -393,6 +444,7 @@ export function targetNoun(target: Target): string {
       ? 'a module’s container on one kehikko, for the epic open there'
       : 'a module’s container on one kehikko, whichever epic is open'
   }
+  if (target.kind === 'instance') return 'a module’s container in one space, whatever kehikko shows it'
   return target.section ? 'a section of a paper' : 'a paper'
 }
 

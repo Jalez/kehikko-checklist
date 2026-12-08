@@ -2,7 +2,7 @@ import { choicesOf, type Choices } from './list/choices.ts'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { CHECKLIST_JSON, MODULE_ID, type ChecklistJson, type ChecklistListsJson } from 'kehikot-module-protocol'
+import { CHECKLIST_JSON, LIMITS, MODULE_ID, SPACE_ID, type ChecklistJson, type ChecklistListsJson } from 'kehikot-module-protocol'
 import { establishBuild, mintTicket, refuseTicket, registryDir, type Reply } from 'kehikot-module-protocol/serve'
 
 import { ID, MANIFEST, VERSION } from './manifest.ts'
@@ -46,7 +46,7 @@ import { evidenceSchema, FACT_NAMES, FACTS, type Fact } from './list/evidence.ts
 import { announce, announcementsStream, since } from './list/outbox.ts'
 import { discard, preview, purge, restore, SCOPES, usage, usageText, type Finished, type Rule } from './list/storage.ts'
 import { fileOfSection, ladderKey, rungsOf, scopeOf, targetOf } from './list/scope.ts'
-import { MAX_TARGET_PART, part, readTarget, ruleRefusal, targetKey, targetName, type Target } from './list/targets.ts'
+import { instanceOf, MAX_TARGET_PART, part, readTarget, ruleRefusal, targetKey, targetName, type Target } from './list/targets.ts'
 import { filesNamed, placeIn, placeNamed, placeOf } from './file/open.ts'
 import { outlineOf } from './file/outline.ts'
 import { MAX_RUN_REFS, runsFor, setHidden, type RunItem } from './list/runs.ts'
@@ -325,13 +325,19 @@ const TARGET_PROPERTIES = {
    * (Jalez/kehikko-checklist#27): the target for a list about how a module's
    * work is run in every epic. See the third kind in `list/targets.ts`.
    */
+  instance: {
+    type: 'string',
+    description:
+      'Instead of a ref or a paper: one module\'s container in one space, by its instance key — the space\'s ids '
+      + 'joined by "/", a colon, and the module id the host spells, e.g. "billing:kehikot.<name>", or ":kehikot.<name>" '
+      + 'for the project itself (the root space). The list is then in front of a person in that space whenever the '
+      + 'container is, whatever kehikko shows it, and ticks are that space\'s.',
+  },
   kehikko: {
     type: 'string',
     description:
-      'With module, instead of a ref or a paper: the key of one kehikko (context.kehikko.key — the canvas\'s '
-      + 'identity, not its name or number), to hold the list against that module\'s container there whichever '
-      + 'epic is open. It is then in front of a person on that kehikko whenever the container is, for every epic. '
-      + 'Ticks are per epic: to tick or read one epic\'s run, give that epic too.',
+      'With module: an older release\'s hold on one module\'s container on one kehikko (its key). Still read, '
+      + 'ticked (give the epic) and released; a new hold names instance instead.',
   },
   module: {
     type: 'string',
@@ -469,6 +475,8 @@ function aimed(args: Record<string, unknown>, where: string, id: string, minting
   if (named.kind === 'kehikko') {
     return { target: { ...named, module: moduleNamed(named.module, modulesHere()) ?? named.module }, also: null }
   }
+  /* A container's instance in a space is no place in a file either. */
+  if (named.kind === 'instance') return { target: named, also: null }
   /* Types × roles is no place in a file either, and its epic is a name, never read off disk. */
   if (named.kind === 'rule') return { target: named, also: null }
   if (named.kind === 'ref' || named.section) return settle(named, where, id, minting, 'paper')
@@ -643,6 +651,14 @@ function modulesHere(): string[] {
   return [...new Set(ids)].sort().slice(0, MAX_MODULES)
 }
 
+/** The space a page said it is in: its ids joined by `/`, `''` the root; null when it said none or a malformed one. */
+function spaceIn(value: string | null): string[] | null {
+  if (value === null) return null
+  if (value === '') return []
+  const ids = value.split('/')
+  return ids.length <= LIMITS.SPACE_DEPTH && ids.every((id) => SPACE_ID.test(id)) ? ids : null
+}
+
 /** The module ids a page said its host reported, bounded before they are looked at. */
 function heard(value: unknown): string[] {
   if (!Array.isArray(value)) return []
@@ -805,7 +821,7 @@ function listed() {
         + 'that epic names). '
         + 'Each item still keeps its own ticks. As an exception, hold it against one item by hand — an issue, merge '
         + 'request or pull request (ref); a paper, one of its files or one heading in it; or one module\'s container '
-        + 'on one kehikko, whichever epic is open. With release: true, take a rule or a hold away; every tick made '
+        + 'in one space (instance), whatever kehikko shows it. With release: true, take a rule or a hold away; every tick made '
         + 'there is kept and comes back if it applies again. A list that applies to nothing is shown nowhere. On a '
         + 'paper, give path (and from/to) to mean the file or heading being looked at, exactly as check_item does.',
       inputSchema: {
@@ -1232,7 +1248,7 @@ function jsonAnswer(where: string, id: string, args: Record<string, unknown>): {
     const out: ChecklistListsJson = { lists: lists.map((list) => ({ id: list.id, name: list.name, held: heldBy(list.id) })) }
     return { said: JSON.stringify(out) }
   }
-  const gave = args.ref !== undefined || args.epic !== undefined || args.kehikko !== undefined
+  const gave = args.ref !== undefined || args.epic !== undefined || args.kehikko !== undefined || args.instance !== undefined
   const aim = gave ? aimed(args, where, id, false) : null
   if (gave && !aim) return { said: 'checklists was given something that is not a target. Nothing was read.', error: true }
   const { held: on, trouble } = held(id, aim?.target ?? null, where)
@@ -1397,7 +1413,7 @@ function call(name: string, args: Record<string, unknown>, where: string): strin
       throw new Error(
         'hold_checklist needs to say WHAT to hold the list against: types (with roles) for every item of a type, a ref (an issue, merge request or pull request, '
         + 'e.g. "gh#105"), an epic whose paper this is, optionally with a section of it or a path into it, or a '
-        + 'kehikko\'s key and a module, for that module\'s container there whichever epic is open, or every: "issue" '
+        + 'module\'s instance in a space (instance, e.g. "billing:kehikot.<name>"), for that container whatever kehikko shows it, or every: "issue" '
         + 'or "change" (with epic to mean only that epic\'s), for every such ref. What a '
         + 'list is held against is where a person sees it, so there is nothing to do without one.',
       )
@@ -1476,8 +1492,8 @@ function call(name: string, args: Record<string, unknown>, where: string): strin
     if (!aim) {
       throw new Error(
         'check_item needs to say WHAT is being ticked off: a ref (an issue, merge request or pull request, e.g. '
-        + '"gh#105"), an epic whose paper this is, optionally with a section of it, or a kehikko\'s key, a module '
-        + 'and the epic whose run of that container it is. A tick belongs to the '
+        + '"gh#105"), an epic whose paper this is, optionally with a section of it, or a module\'s instance in a space '
+        + '(instance) — or an older hold\'s kehikko key, module and epic. A tick belongs to the '
         + 'checklist, the item and the target together — the same list held against two pieces of work keeps two '
         + 'separate sets of ticks — so there is nothing to record without one. Names may not be empty, longer than '
         + `${MAX_TARGET_PART} characters, or contain a space or a slash.`,
@@ -1602,7 +1618,7 @@ function mcp(rpc: Rpc): Reply {
     announce({
       tool: name,
       refs: ref ? [ref] : [],
-      epic: named?.kind === 'paper' ? named.epic : named?.kind === 'kehikko' ? named.epic : null,
+      epic: named?.kind === 'paper' ? named.epic : named?.kind === 'kehikko' ? named.epic : named?.kind === 'instance' ? (instanceOf(named).space[0] ?? null) : null,
       message: named
         ? `an agent called ${name.slice(0, 60)} on a checklist for ${targetName(named)}`
         : `an agent called ${name.slice(0, 60)} on a checklist`,
@@ -1641,7 +1657,7 @@ function mcp(rpc: Rpc): Reply {
            question — "what does this list say" — and answering it with a
            complaint about a ref nobody sent would be a refusal of the wrong
            thing. */
-        const gave = args.ref !== undefined || args.epic !== undefined || args.kehikko !== undefined
+        const gave = args.ref !== undefined || args.epic !== undefined || args.kehikko !== undefined || args.instance !== undefined
         const aim = gave ? aimed(args, where, id, false) : null
         if (gave && !aim) {
           return text(
@@ -1879,13 +1895,13 @@ export function answerAt(
       .split(' ')
       .map(part)
       .filter((one): one is string => one !== null)
-    /* The kehikko the page is on, the modules whose containers are in front
-       there, and the open epic — sent apart from `epic`, which the page leaves
-       out when the paper is not in front, because a list held against a
-       container follows the open epic whatever is picked out. */
-    const kehikko = part(query.get('kehikko'))
+    /* The space the page is in (its ids joined by `/`, empty for the root), the modules whose containers
+       are in front there, and the kehikko showing it — sent apart from `epic`, which the page leaves out
+       when the paper is not in front, because a list held against a container's instance follows the
+       space whatever is picked out. The kehikko is only for the holds an older release made on it. */
+    const space = spaceIn(query.get('space'))
     const modules = heard(query.getAll('module'))
-    const following = kehikko && modules.length ? { kehikko, modules, epic: part(query.get('open')) } : null
+    const following = space && modules.length ? { space, modules, kehikko: part(query.get('kehikko')) } : null
     const read = refsRead(query, selection)
     /* The angle the items are read from, and whether the paper is one of them: the page says so when a reader
        is in it or parts of it are picked, and then a list for papers is asked about. */
@@ -1932,12 +1948,13 @@ export function answerAt(
     const id = str(query.get('id'), MAX_ID)
     if (!id) return bad('that did not say which checklist. Ask /api/checklists for the ids.')
     const where = project(query.get('project'))
-    const gave = query.has('ref') || query.has('epic') || query.has('kehikko')
+    const gave = query.has('ref') || query.has('epic') || query.has('kehikko') || query.has('instance')
     const target = gave
       ? resolve(
         {
           ref: query.get('ref'),
           epic: query.get('epic'),
+          instance: query.get('instance'),
           kehikko: query.get('kehikko'),
           module: query.get('module'),
           section: query.get('section'),
@@ -1955,7 +1972,7 @@ export function answerAt(
     if (gave && !target) {
       return bad(
         'that is not a target. A checklist is held against an issue, a merge request, a pull request, the paper '
-        + 'an epic is aimed at, or a module\'s container on one kehikko (its key and the module\'s id): '
+        + 'an epic is aimed at, or a module\'s container in one space (its instance key): '
         + `names may not be empty, longer than ${MAX_TARGET_PART} characters, or contain a space `
         + 'or a slash.',
       )
