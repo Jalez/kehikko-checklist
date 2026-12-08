@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -44,7 +44,7 @@ describe('on the tree of spaces', () => {
     expect(readFileSync(join(flat(), 'lists.json'), 'utf8')).toBe(before)
     writeFileSync(join(flat(), 'lists.json'), before.replace('What a change owes', 'Edited by hand in the old folder'))
     expect(names()).toEqual(['Release', 'What a change owes'])
-    expect(dataDir(project).dir).toBe(root())
+    expect(dataDir(project).dir).toBe(join(realpathSync(project), '.kehikot', 'modules', 'checklist'))
   })
 
   test('a project with nothing to move writes Root’s folder from the start, never the flat one', () => {
