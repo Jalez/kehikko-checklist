@@ -6,10 +6,10 @@ import { dataDir, dataFile, makeDir, NAMES, oldPapersFile } from '../store.ts'
 import { Book, migrateLegacy, Unreadable } from './book.ts'
 import { countRows, type Item, type List, type StoredRule, type Tick, type TickState } from './shapes.ts'
 import { FACT_NAMES, type Evidence, type Fact } from './evidence.ts'
-import { everywhere, following, rungTarget, showing } from './holding.ts'
+import { everywhere, following, followingKeys, rungTarget, showing, type Following } from './holding.ts'
 import { rungsFrom } from './scope.ts'
 import { moduleNamed } from './aim.ts'
-import { heldAs, part, readKey, targetKey, targetName, type Target } from './targets.ts'
+import { heldAs, mintable, part, readKey, targetKey, targetName, type Target } from './targets.ts'
 import { starterNamed, starterOrigin, STARTERS } from './starters.ts'
 import {
   chosenFor,
@@ -856,16 +856,16 @@ export function inFront(
    * `everywhere` in `list/holding.ts`.
    */
   /**
-   * `following` is the kehikko the reader is on, the modules whose containers
-   * are in front there, and the open epic: what a list held against one
-   * module's container on one kehikko is asked by (`following` in
-   * `list/holding.ts`, Jalez/kehikko-checklist#27).
+   * `following` is the space the reader is in, the modules whose containers
+   * are in front there, and the kehikko showing it: what a list held against
+   * one module's instance in one space is asked by, and an older release's
+   * hold on the kehikko read through (`following` in `list/holding.ts`).
    */
   input: {
     ladders: readonly string[]
     selection: string[]
     whole?: string | null
-    following?: { kehikko: string; modules: readonly string[]; epic: string | null } | null
+    following?: Following | null
     /**
      * What the host's tracker reading said about the refs in front: each
      * one's type, the person's roles on it, and which of them the epics a
@@ -917,9 +917,7 @@ export function inFront(
     const asked = new Set<string>([
       ...input.selection.map((ref) => targetKey({ kind: 'ref', ref })),
       ...ladders.flatMap((ladder) => rungsFrom(ladder).map((rung) => targetKey(rungTarget(rung)))),
-      ...(input.following
-        ? input.following.modules.map((module) => targetKey({ kind: 'kehikko', kehikko: input.following!.kehikko, module, epic: null }))
-        : []),
+      ...(input.following ? followingKeys(input.following) : []),
     ])
     const choices = effective(book.choices ?? {}, input.choices)
     const chosenRef = new Map(input.selection.map((ref) => [ref, chosenForAny(choices, possibleTypes(ref, read), book.lists)] as const))
@@ -1156,6 +1154,15 @@ export function change(input: Op, projectPath: string | null | undefined): Resul
 }
 
 /** Hold a list against one more key: an entry with when and in what order, and the list's count. */
+/**
+ * Why an older release's kehikko-and-module pair is not held anew: since protocol 2.133.0 a container
+ * is held against its instance in a space (`mintable` in `list/targets.ts`). The pair is still read,
+ * ticked where it is held, and released.
+ */
+const NOT_MINTED = (name: string, target: Target) =>
+  `A module's container is held against its instance in a space, not against a kehikko: hold "${name}" against `
+  + `the instance instead, e.g. "<space id>:${target.kind === 'kehikko' ? target.module : '<module>'}". Nothing was changed.`
+
 function hold(book: Book, list: List, key: string, at: string): void {
   const { released: _was, ...entry } = book.entry(list.id, key) ?? {}
   book.set(list.id, key, { ...entry, since: at, n: list.next })
@@ -1548,6 +1555,7 @@ function apply(input: Op, projectPath: string | null | undefined): Result {
     const key = targetKey(target)
     let own = Object.values(book.lists).find((one) => one.only === key)
     const made = !own
+    if (made && !mintable(target)) return { ok: false, error: NOT_MINTED('lines just for it', target) }
     if (!own) {
       const id = newId()
       own = { id, name: `Only for ${targetName(target)}`, at, by, origin: null, items: [], holds: 0, next: 0, only: key }
@@ -1735,6 +1743,7 @@ function apply(input: Op, projectPath: string | null | undefined): Result {
     const has = entry?.since !== undefined
     if (input.op === 'hold') {
       if (has) return answer(list.id, `"${list.name}" is already held against ${targetName(target)}`, null)
+      if (!mintable(target)) return { ok: false, error: NOT_MINTED(list.name, target) }
       hold(book, list, key, at)
       return answer(list.id, `"${list.name}" is now held against ${targetName(target)}`, null)
     }
@@ -1941,6 +1950,7 @@ function apply(input: Op, projectPath: string | null | undefined): Result {
    */
   const standing = !book.holds(list.id, holdKey) && mayCover(rulesOf(list), input.target)
   const newlyHeld = input.done && !standing && !book.holds(list.id, holdKey)
+  if (newlyHeld && !mintable(holdsNow)) return { ok: false, error: NOT_MINTED(list.name, holdsNow) }
   if (newlyHeld) hold(book, list, holdKey, at)
   const was = book.entry(list.id, key)
   const forTarget: Record<string, Tick> = { ...(was?.ticks ?? {}) }

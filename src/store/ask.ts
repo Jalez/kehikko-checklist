@@ -5,6 +5,7 @@ import type { Held, ItemInFront, RuleInput, Summary } from '../../list/checklist
 import type { Outline, OutlineFile, OutlineSection } from '../../file/outline.ts'
 import type { Placed } from '../../list/scope.ts'
 import type { Target } from '../../list/targets.ts'
+import type { Following } from '../../list/holding.ts'
 import type { Evidence, Fact } from '../../list/evidence.ts'
 import type { TickState } from '../../list/shapes.ts'
 import type { Shown } from '../../list/aim.ts'
@@ -182,12 +183,12 @@ export async function whatIsHere(
   /** Every list held against the epic's paper, wherever in it: what is asked while parts are picked. See `byParts` in `list/aim.ts`. */
   whole = false,
   /**
-   * The kehikko this page is on, by key, the modules whose containers are in
-   * front there, and the open epic: what a list held against one module's
-   * container is asked by (Jalez/kehikko-checklist#27). The epic rides apart
-   * from `epic`, which is left out when the paper is not in front.
+   * The space this container's instance is in, the modules whose containers
+   * are in front, and the kehikko showing them: what a list held against one
+   * module's instance in the space is asked by, and an older release's hold on
+   * the kehikko read through (`following` in `list/holding.ts`).
    */
-  following: { kehikko: string; modules: readonly string[]; epic: string | null } | null = null,
+  following: Following | null = null,
   /**
    * What the host's tracker reading said about those refs: each one's type,
    * the person's roles on it, and which of them the epics a rule names name.
@@ -208,9 +209,9 @@ export async function whatIsHere(
         doc: epic ? documents.map((at) => (at.from !== null && at.to !== null ? `${at.path}\t${at.from}\t${at.to}` : at.path)) : [],
         refs: refs.length ? refs.join(' ') : null,
         whole: whole && epic ? '1' : null,
+        space: following && following.modules.length ? following.space.join('/') : null,
         kehikko: following && following.modules.length ? following.kehikko : null,
         module: following ? [...following.modules] : [],
-        open: following?.epic || null,
         type: read ? Object.entries(read.types).map(([ref, type]) => `${ref}\t${type}`) : [],
         roles: read ? Object.entries(read.roles).map(([ref, roles]) => `${ref}\t${roles.join(',')}`) : [],
         angle: angle === 'auto' ? null : angle,
@@ -382,7 +383,9 @@ export async function edit(change: Edit, projectPath: string | null): Promise<An
     change.op === 'tick' || change.op === 'hold' || change.op === 'release' || change.op === 'add-for'
       ? change.target.kind === 'ref'
         ? { ref: change.target.ref }
-        : change.target.kind === 'kehikko'
+        : change.target.kind === 'instance'
+          ? { instance: change.target.instance }
+          : change.target.kind === 'kehikko'
           ? { kehikko: change.target.kehikko, module: change.target.module, ...(change.target.epic ? { epic: change.target.epic } : {}) }
           : change.target.kind === 'rule'
             ? { types: change.target.types, roles: change.target.roles, ...(change.target.epic ? { epic: change.target.epic } : {}) }

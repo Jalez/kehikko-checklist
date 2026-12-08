@@ -83,8 +83,8 @@ export function anchorOf(instance: { target: Target | null }, positions: readonl
   const target = instance.target
   if (!target) return []
   if (target.kind === 'ref') return [{ ref: target.ref }]
-  /* A module's container on a kehikko belongs to the open epic as a whole, like the whole paper. */
-  if (target.kind === 'kehikko') return [{ whole: true }]
+  /* A module's container belongs to the space as a whole, like the whole paper. */
+  if (target.kind === 'kehikko' || target.kind === 'instance') return [{ whole: true }]
   /* A rule is never an instance's target (`list/standing.ts`); were one to arrive, it belongs to no one part. */
   if (target.kind === 'rule') return [{ whole: true }]
   if (!target.section) return [{ whole: true }]

@@ -17,16 +17,9 @@ import type { Edit } from '../src/store/ask.ts'
 import { room } from '../src/view/room.ts'
 
 /**
- * A list held against one module's container on one kehikko, whichever epic
- * is open (Jalez/kehikko-checklist#27), and a list held against more targets
- * than the old bound of 64 (Jalez/kehikko-checklist#23).
- *
- * The case #27 was filed on, in the owner's words: a list made for Flows,
- * held against one epic's paper, showed on that epic's kehikko only — opening
- * the Journey kehikko on another epic and picking Flows showed nothing. Here
- * the same list is held against Flows on the Journey kehikko once, and is in
- * front on that kehikko for both epics, with each epic's ticks its own, and
- * on no other kehikko.
+ * A list held against one module's container in one space — its instance (protocol 2.133.0) — which a
+ * kehikko swap keeps; an older release's hold on a kehikko (Jalez/kehikko-checklist#27), read through
+ * and kept; and a list held against more targets than the old bound of 64 (Jalez/kehikko-checklist#23).
  */
 
 afterEach(cleanup)
@@ -74,133 +67,149 @@ async function tool(name: string, args: Record<string, unknown>): Promise<{ text
   return { text: result.content[0]?.text ?? '', isError: result.isError === true }
 }
 
-describe('a module’s container on a kehikko, as a target (#27)', () => {
-  test('is spelled under the kehikko’s key and the module’s id, and reads back as itself', () => {
-    expect(targetKey(flows())).toBe('kehikko:journey/kehikot.flows')
-    expect(targetKey(flows('epic-a'))).toBe('kehikko:journey/kehikot.flows/epic-a')
-    for (const target of [flows(), flows('epic-a')]) expect(readKey(targetKey(target))).toEqual(target)
-    /* Not spellings this app writes. */
-    expect(readKey('kehikko:journey')).toBeNull()
-    expect(readKey('kehikko:journey/kehikot.flows/')).toBeNull()
-    expect(readKey('kehikko:journey/kehikot.flows/a/b')).toBeNull()
-    expect(readKey('kehikko:Journey Board/kehikot.flows')).toBeNull()
+const BILLING = (module = FLOWS): Target => ({ kind: 'instance', instance: `billing:${module}` })
+
+/**
+ * Make the file an older release left: `list` held against Flows on the Journey kehikko, with a tick on
+ * epic `billing`'s run of it. Written in the layout-1 file, migrated on the next read, as the store does
+ * for any file from before — the pair can no longer be held anew (protocol 2.133.0).
+ */
+async function olderHold(list: string, item: string): Promise<void> {
+  const checklists = await import('../list/checklists.ts')
+  const ticked = checklists.change({ op: 'tick', id: list, item, target: { kind: 'ref', ref: 'gh#1' }, done: true, by: 'a test' }, dir)
+  if (!ticked.ok) throw new Error(ticked.error)
+  const text = JSON.stringify(checklists.snapshot(dir)!)
+    .replaceAll('"ref:gh#1":', `"${targetKey(flows('billing'))}":`)
+    .replaceAll('"ref:gh#1"', `"${targetKey(flows())}"`)
+  rmSync(join(dir, KEHIKOT_DIR, moduleFolder(ID)), { recursive: true, force: true })
+  mkdirSync(join(dir, KEHIKOT_DIR, moduleFolder(ID)), { recursive: true })
+  writeFileSync(join(dir, KEHIKOT_DIR, moduleFolder(ID), 'checklists.json'), text)
+}
+
+describe('a module’s container in a space, as a target (protocol 2.133.0)', () => {
+  test('is spelled under the instance key, and reads back as itself', () => {
+    expect(targetKey(BILLING())).toBe('instance:billing:kehikot.flows')
+    expect(targetKey({ kind: 'instance', instance: 'billing/sign-in:kehikot.flows' })).toBe('instance:billing/sign-in:kehikot.flows')
+    expect(targetKey({ kind: 'instance', instance: ':kehikot.flows' })).toBe('instance::kehikot.flows')
+    for (const instance of ['billing:kehikot.flows', 'billing/sign-in:kehikot.flows', ':kehikot.flows']) {
+      expect(readKey(targetKey({ kind: 'instance', instance }))).toEqual({ kind: 'instance', instance })
+    }
+    expect(readKey('instance:billing')).toBeNull()
+    expect(readKey('instance:Not A Space:kehikot.flows')).toBeNull()
   })
 
-  test('is what a door reads when it is given a kehikko and a module, and nothing when the pair is not one', () => {
-    expect(readTarget({ kehikko: JOURNEY, module: FLOWS })).toEqual(flows())
-    expect(readTarget({ kehikko: JOURNEY, module: FLOWS, epic: 'epic-a' })).toEqual(flows('epic-a'))
-    /* Not a paper nobody asked about: a kehikko with no module is refused whole. */
-    expect(readTarget({ kehikko: JOURNEY, epic: 'epic-a' })).toBeNull()
-    expect(readTarget({ kehikko: 'Not A Key', module: FLOWS })).toBeNull()
-    expect(readTarget({ kehikko: JOURNEY, module: 'Not A Module' })).toBeNull()
-    /* A ref still wins, and an epic alone is still its paper. */
-    expect(readTarget({ ref: 'gh#1', kehikko: JOURNEY, module: FLOWS })).toEqual({ kind: 'ref', ref: 'gh#1' })
-    expect(readTarget({ epic: 'epic-a' })).toEqual({ kind: 'paper', epic: 'epic-a', section: null })
+  test('is what a door reads when it is given an instance, and nothing when it is not a key', () => {
+    expect(readTarget({ instance: 'billing:kehikot.flows' })).toEqual(BILLING())
+    expect(readTarget({ instance: 'billing' })).toBeNull()
+    expect(readTarget({ ref: 'gh#1', instance: 'billing:kehikot.flows' })).toEqual({ kind: 'ref', ref: 'gh#1' })
+    expect(heldAs(BILLING())).toEqual(BILLING())
+    expect(targetName(BILLING())).toBe('kehikot.flows in space billing')
+    expect(targetName({ kind: 'instance', instance: ':kehikot.flows' })).toBe('kehikot.flows in the project')
+    expect(labelOf(BILLING(), null, null, null)).toBe('flows')
+    expect(anchorOf({ target: BILLING() })).toEqual([{ whole: true }])
   })
 
-  test('is held as the pair, whichever epic’s run was named', () => {
-    expect(heldAs(flows('epic-a'))).toEqual(flows())
-    expect(heldAs({ kind: 'ref', ref: 'gh#1' })).toEqual({ kind: 'ref', ref: 'gh#1' })
-    expect(targetName(flows())).toBe('kehikot.flows on kehikko journey, whichever epic is open')
+  test('is in front in its space while its module’s container is, the same at every depth, whatever kehikko shows it', () => {
+    const lists = [
+      { id: 'a', targets: [targetKey(BILLING())] },
+      { id: 'r', targets: ['instance::kehikot.flows'] },
+      { id: 'b', targets: ['ref:gh#1'] },
+    ]
+    expect(following({ space: ['billing'], modules: ['kehikot.paper', FLOWS], kehikko: JOURNEY, lists })).toEqual([{ id: 'a', target: BILLING() }])
+    /* A kehikko swap: the same space on another kehikko, or a host that says no kehikko. */
+    expect(following({ space: ['billing'], modules: [FLOWS], kehikko: 'review', lists })).toEqual([{ id: 'a', target: BILLING() }])
+    expect(following({ space: ['billing'], modules: [FLOWS], kehikko: null, lists })).toEqual([{ id: 'a', target: BILLING() }])
+    /* The root space is a space like any other. */
+    expect(following({ space: [], modules: [FLOWS], kehikko: JOURNEY, lists })).toEqual([{ id: 'r', target: { kind: 'instance', instance: ':kehikot.flows' } }])
+    /* Another space, or another module picked out: not in front. */
+    expect(following({ space: ['billing', 'sign-in'], modules: [FLOWS], kehikko: JOURNEY, lists })).toEqual([])
+    expect(following({ space: ['billing'], modules: ['kehikot.paper'], kehikko: JOURNEY, lists })).toEqual([])
   })
 
-  test('is labelled with the kehikko’s name where the page knows it, and belongs to the open epic as a whole', () => {
-    expect(labelOf(flows('epic-a'), null, null, { key: JOURNEY, name: 'Journey' })).toBe('flows on Journey · epic-a')
-    expect(labelOf(flows(), null, null, { key: 'other', name: 'Review' })).toBe('flows on kehikko journey')
-    expect(anchorOf({ target: flows('epic-a') })).toEqual([{ whole: true }])
-  })
-
-  test('is in front for whichever epic is open while its module’s container is, and for none with no epic', () => {
-    const lists = [{ id: 'a', targets: [targetKey(flows())] }, { id: 'b', targets: ['ref:gh#1'] }]
-    expect(following({ kehikko: JOURNEY, modules: ['kehikot.paper', FLOWS], epic: 'epic-a', lists })).toEqual([
-      { id: 'a', target: flows('epic-a') },
-    ])
-    expect(following({ kehikko: JOURNEY, modules: [FLOWS], epic: 'epic-b', lists })).toEqual([{ id: 'a', target: flows('epic-b') }])
-    /* Another module picked out, another kehikko, or no epic open: not in front. */
-    expect(following({ kehikko: JOURNEY, modules: ['kehikot.paper'], epic: 'epic-a', lists })).toEqual([])
-    expect(following({ kehikko: 'review', modules: [FLOWS], epic: 'epic-a', lists })).toEqual([])
-    expect(following({ kehikko: JOURNEY, modules: [FLOWS], epic: null, lists })).toEqual([])
-  })
-
-  test('the store holds the pair once, keeps each epic’s ticks apart, and refuses a tick that names no epic', async () => {
-    const { change, inFront } = await import('../list/checklists.ts')
+  test('the store holds the instance, ticks it with no epic, and a kehikko swap keeps both', async () => {
+    const { change, inFront, snapshot } = await import('../list/checklists.ts')
     const { list, item } = await aList()
-
-    const held = change({ op: 'hold', id: list, target: flows('epic-a'), by: 'a test' }, dir)
-    expect(held.ok && held.said).toContain('is now held against kehikot.flows on kehikko journey, whichever epic is open')
-    const again = change({ op: 'hold', id: list, target: flows(), by: 'a test' }, dir)
-    expect(again.ok && again.said).toContain('is already held against')
-
-    const ticked = change({ op: 'tick', id: list, item, target: flows('epic-a'), done: true, by: 'a test' }, dir)
+    const held = change({ op: 'hold', id: list, target: BILLING(), by: 'a test' }, dir)
+    expect(held.ok && held.said).toContain('is now held against kehikot.flows in space billing')
+    const ticked = change({ op: 'tick', id: list, item, target: BILLING(), done: true, by: 'a test' }, dir)
     expect(ticked.ok).toBe(true)
-    const none = change({ op: 'tick', id: list, item, target: flows(), done: true, by: 'a test' }, dir)
-    expect(none.ok).toBe(false)
-    expect(!none.ok && none.error).toContain('Name the epic')
 
-    const at = (epic: string) =>
-      inFront({ ladders: [], selection: [], following: { kehikko: JOURNEY, modules: [FLOWS], epic } }, dir).instances
-    expect(at('epic-a').map((one) => [one.checklist.id, one.target, one.done])).toEqual([[list, flows('epic-a'), 1]])
-    expect(at('epic-b').map((one) => [one.checklist.id, one.target, one.done])).toEqual([[list, flows('epic-b'), 0]])
-    /* On another kehikko, nothing. */
-    expect(inFront({ ladders: [], selection: [], following: { kehikko: 'review', modules: [FLOWS], epic: 'epic-a' } }, dir).instances).toEqual([])
-
-    const file = (await import('../list/checklists.ts')).snapshot(dir)!
-    expect(file.checklists[list]!.targets).toEqual(['kehikko:journey/kehikot.flows'])
-    expect(Object.keys(file.ticks[list]!)).toEqual(['kehikko:journey/kehikot.flows/epic-a'])
-
-    /* Releasing one epic's run releases the pair, and keeps the ticks. */
-    const released = change({ op: 'release', id: list, target: flows('epic-b'), by: 'a test' }, dir)
-    expect(released.ok && released.said).toContain('is no longer held against kehikot.flows on kehikko journey')
-    expect(at('epic-a')).toEqual([])
+    const at = (kehikko: string | null, space = ['billing']) =>
+      inFront({ ladders: [], selection: [], following: { space, modules: [FLOWS], kehikko } }, dir).instances.map((one) => [one.checklist.id, one.target, one.done])
+    expect(at(JOURNEY)).toEqual([[list, BILLING(), 1]])
+    expect(at('review')).toEqual([[list, BILLING(), 1]])
+    expect(at(JOURNEY, ['other'])).toEqual([])
+    expect(snapshot(dir)!.checklists[list]!.targets).toEqual(['instance:billing:kehikot.flows'])
   })
 
-  test('a tick on an epic’s run of a container holds the list against the container', async () => {
-    const { change, targetsOf } = await import('../list/checklists.ts')
+  test('an older release’s hold on the kehikko showing the space is read through, with its ticks, and kept', async () => {
+    const { change, inFront, snapshot } = await import('../list/checklists.ts')
     const { list, item } = await aList()
-    const ticked = change({ op: 'tick', id: list, item, target: flows('epic-a'), done: true, by: 'a test' }, dir)
-    expect(ticked.ok && ticked.said).toContain('is now held against kehikot.flows on kehikko journey, whichever epic is open')
-    expect(targetsOf(list, dir).map((one) => one.target)).toEqual([flows()])
+    await olderHold(list, item)
+
+    const at = (kehikko: string | null, space: string[]) =>
+      inFront({ ladders: [], selection: [], following: { space, modules: [FLOWS], kehikko } }, dir).instances.map((one) => [one.checklist.id, one.target, one.done])
+    /* On that kehikko, in the space its ticks were for: the older run, ticked. */
+    expect(at(JOURNEY, ['billing'])).toEqual([[list, flows('billing'), 1]])
+    expect(at(JOURNEY, ['billing', 'sign-in'])).toEqual([[list, flows('billing'), 1]])
+    /* No kehikko said, another kehikko, or the root space: an older hold names none of them. */
+    expect(at(null, ['billing'])).toEqual([])
+    expect(at('review', ['billing'])).toEqual([])
+    expect(at(JOURNEY, [])).toEqual([])
+
+    /* A hold on the instance takes over; the older hold and its ticks stay in the file. */
+    expect(change({ op: 'hold', id: list, target: BILLING(), by: 'a test' }, dir).ok).toBe(true)
+    expect(at(JOURNEY, ['billing'])).toEqual([[list, BILLING(), 0]])
+    const file = snapshot(dir)!
+    expect(file.checklists[list]!.targets).toContain(targetKey(flows()))
+    expect(Object.keys(file.ticks[list]!)).toContain(targetKey(flows('billing')))
   })
 
-  test('/api/here answers with the list for the open epic, whatever the paper rung says', async () => {
+  test('an older pair is still ticked where it is held and released, and never held anew', async () => {
+    const { change } = await import('../list/checklists.ts')
+    const { list, item } = await aList()
+    await olderHold(list, item)
+    expect(change({ op: 'tick', id: list, item, target: flows('billing'), done: false, by: 'a test' }, dir).ok).toBe(true)
+    const released = change({ op: 'release', id: list, target: flows(), by: 'a test' }, dir)
+    expect(released.ok && released.said).toContain('is no longer held against kehikot.flows on kehikko journey')
+    const again = change({ op: 'hold', id: list, target: flows(), by: 'a test' }, dir)
+    expect(!again.ok && again.error).toContain('held against its instance in a space')
+    const onOther = change({ op: 'tick', id: list, item, target: { kind: 'kehikko', kehikko: 'review', module: FLOWS, epic: 'billing' }, done: true, by: 'a test' }, dir)
+    expect(!onOther.ok && onOther.error).toContain('held against its instance in a space')
+  })
+
+  test('/api/here answers with the space’s list, whatever kehikko asks', async () => {
     const { change } = await import('../list/checklists.ts')
     const { answerAt: answer } = await import('../doors.ts')
     const { list } = await aList()
-    change({ op: 'hold', id: list, target: flows(), by: 'a test' }, dir)
+    change({ op: 'hold', id: list, target: BILLING(), by: 'a test' }, dir)
     type Here = { instances: { checklist: { id: string }; target: unknown }[] }
-
-    const query = new URLSearchParams({ project: dir, kehikko: JOURNEY, open: 'epic-b' })
-    query.append('module', 'kehikot.paper')
-    query.append('module', FLOWS)
-    const here = answer('GET', '/api/here', query, null, null)?.body as Here
-    expect(here.instances.map((one) => [one.checklist.id, one.target])).toEqual([[list, flows('epic-b')]])
-
-    const elsewhere = new URLSearchParams({ project: dir, kehikko: JOURNEY, open: 'epic-b', module: 'kehikot.paper' })
-    expect((answer('GET', '/api/here', elsewhere, null, null)?.body as Here).instances).toEqual([])
+    const ask = (more: Record<string, string>, modules: string[]) => {
+      const query = new URLSearchParams({ project: dir, ...more })
+      for (const module of modules) query.append('module', module)
+      return (answer('GET', '/api/here', query, null, null)?.body as Here).instances.map((one) => [one.checklist.id, one.target])
+    }
+    expect(ask({ space: 'billing', kehikko: JOURNEY }, ['kehikot.paper', FLOWS])).toEqual([[list, BILLING()]])
+    expect(ask({ space: 'billing', kehikko: 'review' }, [FLOWS])).toEqual([[list, BILLING()]])
+    expect(ask({ space: 'billing' }, ['kehikot.paper'])).toEqual([])
+    expect(ask({ space: '' }, [FLOWS])).toEqual([])
+    expect(ask({ space: 'Not A Space' }, [FLOWS])).toEqual([])
   })
 
-  test('an agent holds by key and module — the short name read as the module here — and ticks one epic’s run', async () => {
-    mkdirSync(registry, { recursive: true })
-    writeFileSync(join(registry, `${FLOWS}.json`), '{}\n')
+  test('an agent holds and ticks by instance, and is told to when it names a kehikko', async () => {
     const { list, item } = await aList()
-
-    const held = await tool('hold_checklist', { checklist: list, kehikko: JOURNEY, module: 'flows' })
+    const held = await tool('hold_checklist', { checklist: list, instance: 'billing:kehikot.flows' })
     expect(held.isError).toBe(false)
-    expect(held.text).toContain('is now held against kehikot.flows on kehikko journey, whichever epic is open')
-
-    const ticked = await tool('check_item', { checklist: list, item, kehikko: JOURNEY, module: FLOWS, epic: 'epic-a', note: 'read them' })
+    expect(held.text).toContain('is now held against kehikot.flows in space billing')
+    const ticked = await tool('check_item', { checklist: list, item, instance: 'billing:kehikot.flows', note: 'read them' })
     expect(ticked.isError).toBe(false)
-    expect(ticked.text).toContain('ticked for kehikko:journey/kehikot.flows/epic-a')
-
-    const other = await tool('checklists', { checklist: list, kehikko: JOURNEY, module: FLOWS, epic: 'epic-b' })
-    expect(other.text).toContain('0/1 ticked')
-
-    const bare = await tool('check_item', { checklist: list, item, kehikko: JOURNEY, module: FLOWS })
-    expect(bare.isError).toBe(true)
-    expect(bare.text).toContain('Name the epic')
+    expect(ticked.text).toContain('instance:billing:kehikot.flows')
+    const pair = await tool('hold_checklist', { checklist: list, kehikko: JOURNEY, module: FLOWS })
+    expect(pair.isError).toBe(true)
+    expect(pair.text).toContain('held against its instance in a space')
   })
 
-  test('the edit page offers the modules on this kehikko, and a press holds the list against one of them', () => {
+  test('the edit page offers the modules in this space, and a press holds the list against one’s instance', () => {
     const edits: Edit[] = []
     const held = {
       checklist: { id: 'list1', name: 'What flows owe', at: '', by: 'the owner', origin: null, items: [], holds: 0, next: 0 },
@@ -209,13 +218,14 @@ describe('a module’s container on a kehikko, as a target (#27)', () => {
       done: 0,
       total: 0,
     } as unknown as Held
-    const { container, rerender } = render(
+    const view = (space: string[] | null, targets: { target: Target; done: number }[] = []) => (
       <EditView
         held={held}
-        targets={[]}
+        targets={targets}
         modules={['kehikot.paper', FLOWS]}
         kehikko={{ key: JOURNEY, name: 'Journey' }}
-        epic="epic-a"
+        space={space}
+        epic="billing"
         selection={[]}
         placed={null}
         outline={null}
@@ -225,64 +235,42 @@ describe('a module’s container on a kehikko, as a target (#27)', () => {
         trouble={null}
         busy={false}
         room={room(900, 700)}
-      />,
+      />
     )
+    const { container, rerender } = render(view(['billing']))
     fireEvent.click(container.querySelector('[data-switch]') as HTMLElement)
-    const offer = container.querySelector(`[data-pick-kehikko="${JOURNEY}"]`)
-    expect(offer?.textContent).toContain('On Journey, whichever epic is open')
-    fireEvent.click(container.querySelector(`[data-pick-target="kehikko:journey/${FLOWS}"]`) as HTMLElement)
-    expect(edits).toEqual([{ op: 'hold', id: 'list1', target: flows() }])
+    expect(container.querySelector('[data-pick-space="billing"]')?.textContent).toContain('In this space, whatever kehikko shows it')
+    fireEvent.click(container.querySelector(`[data-pick-target="instance:billing:${FLOWS}"]`) as HTMLElement)
+    expect(edits).toEqual([{ op: 'hold', id: 'list1', target: BILLING() }])
+    /* Held, it is a row with the module's name. */
+    rerender(view(['billing'], [{ target: BILLING(), done: 0 }]))
+    expect(container.querySelector(`[data-release="instance:billing:${FLOWS}"]`)?.textContent).toContain('flows')
+    /* No project: nothing to hold a container against. */
+    rerender(view(null))
+    expect(container.querySelector('[data-pick-space]')).toBeNull()
+  })
+})
 
-    /* Held, it is a row that says where, by the kehikko's name. */
-    rerender(
-      <EditView
-        held={held}
-        targets={[{ target: flows(), done: 0 }]}
-        modules={['kehikot.paper', FLOWS]}
-        kehikko={{ key: JOURNEY, name: 'Journey' }}
-        epic="epic-a"
-        selection={[]}
-        placed={null}
-        outline={null}
-        paperKnown={false}
-        onEdit={(one) => edits.push(one)}
-        onDone={() => {}}
-        trouble={null}
-        busy={false}
-        room={room(900, 700)}
-      />,
-    )
-    expect(container.querySelector(`[data-release="kehikko:journey/${FLOWS}"]`)?.textContent).toContain('flows on Journey')
+describe('an older release’s container on a kehikko, still read (#27)', () => {
+  test('is spelled under the kehikko’s key and the module’s id, and reads back as itself', () => {
+    expect(targetKey(flows())).toBe('kehikko:journey/kehikot.flows')
+    expect(targetKey(flows('epic-a'))).toBe('kehikko:journey/kehikot.flows/epic-a')
+    for (const target of [flows(), flows('epic-a')]) expect(readKey(targetKey(target))).toEqual(target)
+    expect(readKey('kehikko:journey')).toBeNull()
+    expect(readKey('kehikko:journey/kehikot.flows/')).toBeNull()
+    expect(readKey('kehikko:journey/kehikot.flows/a/b')).toBeNull()
+    expect(readKey('kehikko:Journey Board/kehikot.flows')).toBeNull()
   })
 
-  test('a host that sends no kehikko key is offered no container to hold a list against', () => {
-    const held = {
-      checklist: { id: 'list1', name: 'x', at: '', by: '', origin: null, items: [], holds: 0, next: 0 },
-      target: null,
-      rows: [],
-      done: 0,
-      total: 0,
-    } as unknown as Held
-    const { container } = render(
-      <EditView
-        held={held}
-        targets={[]}
-        modules={[FLOWS]}
-        kehikko={{ name: 'Journey' }}
-        epic="epic-a"
-        selection={[]}
-        placed={null}
-        outline={null}
-        paperKnown={false}
-        onEdit={() => {}}
-        onDone={() => {}}
-        trouble={null}
-        busy={false}
-        room={room(900, 700)}
-      />,
-    )
-    fireEvent.click(container.querySelector('[data-switch]') as HTMLElement)
-    expect(container.querySelector('[data-pick-kehikko]')).toBeNull()
+  test('is what a door reads when it is given a kehikko and a module, and is held as the pair', () => {
+    expect(readTarget({ kehikko: JOURNEY, module: FLOWS })).toEqual(flows())
+    expect(readTarget({ kehikko: JOURNEY, module: FLOWS, epic: 'epic-a' })).toEqual(flows('epic-a'))
+    expect(readTarget({ kehikko: JOURNEY, epic: 'epic-a' })).toBeNull()
+    expect(readTarget({ kehikko: 'Not A Key', module: FLOWS })).toBeNull()
+    expect(readTarget({ epic: 'epic-a' })).toEqual({ kind: 'paper', epic: 'epic-a', section: null })
+    expect(heldAs(flows('epic-a'))).toEqual(flows())
+    expect(targetName(flows())).toBe('kehikot.flows on kehikko journey, whichever epic is open')
+    expect(labelOf(flows('epic-a'), null, null, { key: JOURNEY, name: 'Journey' })).toBe('flows on Journey · epic-a')
   })
 })
 

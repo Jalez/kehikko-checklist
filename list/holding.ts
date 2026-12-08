@@ -1,3 +1,5 @@
+import { instanceKey } from 'kehikot-module-protocol'
+
 import { rungsFrom, type Rung } from './scope.ts'
 import { readKey, targetKey, type Target } from './targets.ts'
 
@@ -164,33 +166,61 @@ export function everywhere(input: { epic: string; selection: string[]; lists: Ho
 }
 
 /**
- * Every instance held against a module's container on this kehikko, for the
- * epic that is open (Jalez/kehikko-checklist#27).
+ * Every instance held against a module's container in this space (protocol 2.133.0;
+ * Jalez/kehikko-checklist#27 began it per kehikko).
  *
  * `modules` is the containers in front, as `list/aim.ts` reads them: every
  * module on the kehikko while nothing is picked out, and only the picked-out
- * ones while some are and the reader follows them. So a list held against
- * Flows on the Journey kehikko is in front on that kehikko whenever Flows is,
- * whichever epic the kehikko is showing — and is put aside, like every other
- * list, when a person picks out containers that are not Flows.
+ * ones while some are and the reader follows them. Each is its instance in
+ * `space` (`instanceKey`), the same rule at every depth, the root included. So a
+ * list held against Flows in a space is in front whenever Flows is there,
+ * whatever kehikko shows the space — and is put aside, like every other list,
+ * when a person picks out containers that are not Flows.
  *
- * No epic open is no instance: the ticks belong to one epic's run, and with
- * none open there is nothing for a tick to be about. Like the two above, it
- * reads what was assigned and assigns nothing.
+ * A list with no hold on the instance but an older release's hold on the
+ * kehikko showing it (`kehikko:<key>/<module>`) is read through that: its
+ * instance for the space's top-level id, with the ticks it has. Lazily, and the
+ * older hold is neither moved nor removed. The root space has no top-level id,
+ * and an older hold never had ticks for it.
+ *
+ * Like the two above, it reads what was assigned and assigns nothing.
  */
-export function following(input: {
-  kehikko: string
+/** Following: the space in front, its modules, and the kehikko showing it (`following`). */
+export interface Following {
+  space: readonly string[]
   modules: readonly string[]
-  epic: string | null
+  kehikko: string | null
+}
+
+/** The keys `following` can find a hold under: each module's instance, and an older release's pair on the kehikko. */
+export function followingKeys(input: Following): string[] {
+  return input.modules.flatMap((module) => [
+    targetKey({ kind: 'instance', instance: instanceKey([...input.space], module) }),
+    ...(input.kehikko && input.space[0] ? [targetKey({ kind: 'kehikko', kehikko: input.kehikko, module, epic: null })] : []),
+  ])
+}
+
+export function following(input: {
+  space: readonly string[]
+  modules: readonly string[]
+  /** The kehikko showing the space, for the holds an older release made on it. */
+  kehikko: string | null
   lists: Holding[]
 }): Instance[] {
-  const { kehikko, modules, epic, lists } = input
-  if (!epic) return []
+  const { space, modules, kehikko, lists } = input
+  const top = space[0] ?? null
   const out: Instance[] = []
   for (const list of lists) {
     for (const module of modules) {
-      if (!list.targets.includes(targetKey({ kind: 'kehikko', kehikko, module, epic: null }))) continue
-      out.push({ id: list.id, target: { kind: 'kehikko', kehikko, module, epic } })
+      const own: Target = { kind: 'instance', instance: instanceKey([...space], module) }
+      if (list.targets.includes(targetKey(own))) {
+        out.push({ id: list.id, target: own })
+        continue
+      }
+      if (!kehikko || !top) continue
+      if (list.targets.includes(targetKey({ kind: 'kehikko', kehikko, module, epic: null }))) {
+        out.push({ id: list.id, target: { kind: 'kehikko', kehikko, module, epic: top } })
+      }
     }
   }
   return out

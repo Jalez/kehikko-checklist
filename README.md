@@ -5,7 +5,7 @@ reviewer, issues for any role, papers as author — across the project or one ep
 with **lines just for one item** on top, and shown for the item a person picks,
 **from the angle they want**. As exceptions, a list can still be held against
 particular items by hand: a ref, a paper, one file or heading of it, a module's
-container on a kehikko. **Nothing here ships a list.**
+container in a space. **Nothing here ships a list.**
 
 An app first. It holds every checklist a person or an agent has made, what each
 is held against, and every tick anybody has filed on one — **inside the project
@@ -135,15 +135,22 @@ paper (an epic, optionally with a section of it). See `list/targets.ts` for what
 a paper target IS and, in particular, for the honest account of what happens to
 its ticks when the paper changes underneath them.
 
-A target can also be **one module's container on one kehikko, whichever epic is
-open** — Flows on the Journey kehikko, say — for a list about how a module's
-work is run in every epic. It is kept under the kehikko's `key` and the module's
-id; the list is in front on that kehikko whenever that container is (every
-container while nothing is picked out, only the picked-out ones while some
-are), for every epic, and each epic's run keeps its own ticks
-(`kehikko:<key>/<module>/<epic>`). The edit page offers the modules on the
-kehikko it is on; an agent passes `kehikko` and `module` to `hold_checklist`,
-and the epic as well to tick or read one epic's run.
+A target can also be **one module's container in one space, whatever kehikko
+shows it** — Flows in the billing space, say — for a list about how a module's
+work is run there. Since protocol 2.133.0 a module's container belongs to the
+space (its instance), so the list is kept under the protocol's instance key
+(`instance:<space ids joined by />:<module>`, the project itself being the empty
+path); it is in front in that space whenever that container is (every container
+while nothing is picked out, only the picked-out ones while some are), a kehikko
+swap keeps it and its ticks, and the same module in another space is another
+target. The edit page offers the modules in the space it is in; an agent passes
+`instance` (e.g. `billing:kehikot.flows`) to `hold_checklist` and `check_item`.
+
+Older releases held such a list against the pair (kehikko, module), with each
+epic's run ticked apart (`kehikko:<key>/<module>/<epic>`). Those holds are kept:
+a space with no hold of its own reads the older hold on the kehikko showing it,
+with its ticks for the space's top-level id, and it can still be ticked and
+released. A pair is never held anew.
 
 A checklist **is held against** one or more targets — **as many as it needs; there
 is no limit**. That is a stored property of the list — one entry per target under
@@ -330,7 +337,7 @@ its own. `list/focus.ts` is the anchor each list answers:
   pick.
 - **A list held against the whole paper** answers `{ whole: true }` and stays
   under any pick: every part is a part of the paper. So does a list held
-  against a module's container on the kehikko, which is the open epic's whole.
+  against a module's container in the space, which is the space's whole.
 - **The list being edited is kept** (`keep`), whatever is picked.
 - **Nothing here names another module.** A path an agent spells from the
   folder an epic's paper is kept in is looked for in every

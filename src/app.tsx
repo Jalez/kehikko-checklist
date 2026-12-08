@@ -231,6 +231,7 @@ export function App() {
     projectPath,
     project,
     kehikko,
+    space,
     selection,
     passage,
     containers,
@@ -352,17 +353,17 @@ export function App() {
    */
   const documents = front.documents
   /**
-   * What a list held against a module's container on this kehikko is asked
-   * by (Jalez/kehikko-checklist#27): this kehikko's key, the modules whose
-   * containers are in front by the same rule as everything else — every one
-   * while nothing is picked out, only the picked-out ones while the reader
-   * follows them — and the open epic, whose run of the container the ticks
-   * are for. Null on a host that sends no key.
+   * What a list held against a module's container is asked by: the space this
+   * container's instance is in (protocol 2.133.0), the modules whose containers
+   * are in front by the same rule as everything else — every one while nothing
+   * is picked out, only the picked-out ones while the reader follows them — and
+   * this kehikko's key, only for the holds an older release made on it. Null
+   * with no project.
    */
   const kehikkoKey = kehikko?.key ?? null
   const following = useMemo(
-    () => (kehikkoKey ? { kehikko: kehikkoKey, modules: front.modules, epic } : null),
-    [kehikkoKey, front, epic],
+    () => (space ? { space, modules: front.modules, kehikko: kehikkoKey } : null),
+    [space, kehikkoKey, front],
   )
   /**
    * Every rule in the project — types × roles, of the project or of one epic
@@ -1094,6 +1095,7 @@ export function App() {
         heldTotal={opened.heldTotal}
         modules={modules}
         kehikko={kehikko}
+        space={space}
         epic={epic}
         /* Every reference in front — the canvas's selection and whatever the
            containers show — offered as targets, for the reason the selection

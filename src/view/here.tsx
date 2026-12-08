@@ -390,7 +390,7 @@ function itemKey(target: Target | null): string {
   if (!target) return 'other'
   if (target.kind === 'ref') return `ref:${target.ref}`
   if (target.kind === 'paper') return `paper:${target.epic}`
-  if (target.kind === 'kehikko') return 'kehikko'
+  if (target.kind === 'kehikko' || target.kind === 'instance') return 'kehikko'
   return 'other'
 }
 
@@ -506,7 +506,7 @@ function ItemSection({
     return (
       <section className="border-t first:border-t-0" data-section={section.key}>
         <p className={cn('px-2 pt-1.5 text-[0.65rem] font-semibold leading-4 text-muted-foreground', snap && 'snap-start')} data-angle>
-          {section.key === 'kehikko' ? 'On this kehikko' : 'Also in front'}
+          {section.key === 'kehikko' ? 'In this space' : 'Also in front'}
         </p>
         {children}
       </section>
