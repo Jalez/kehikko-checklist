@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, realpathSync, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-import { KEHIKOT_DIR, moduleDir, moduleFile, within } from 'kehikot-module-protocol'
+import { KEHIKOT_DIR, moduleFile, within } from 'kehikot-module-protocol'
+import { rootModuleSpace } from 'kehikot-module-protocol/serve'
 
 import { ID } from './manifest.ts'
 
@@ -174,15 +175,17 @@ export function dataFile(projectPath: string | null | undefined): { path: string
      Both levels, outermost first, so that a `.kehikot` pointing out of the
      project is refused by its own name rather than being reported as a problem
      with the `checklist/` inside it. */
-  for (const dir of [join(root.path, KEHIKOT_DIR), ours(root.path)]) {
+  const own = ours(root.path)
+  if ('trouble' in own) return { path: null, trouble: own.trouble }
+  for (const dir of [join(root.path, KEHIKOT_DIR), own.dir]) {
     if (existsSync(dir)) {
       const escaped = escapes(root.path, dir)
       if (escaped) return { path: null, trouble: escaped }
     }
   }
 
-  const path = moduleFile(root.path, ID, FILE)
-  if (path !== null && existsSync(path)) {
+  const path = own.file(FILE)
+  if (existsSync(path)) {
     const escaped = escapes(root.path, path)
     if (escaped) return { path: null, trouble: escaped }
   }
@@ -223,7 +226,9 @@ export function dataDir(projectPath: string | null | undefined): { dir: string |
   const root = projectRoot(projectPath)
   if (root === null) return { dir: null, root: null, trouble: null }
   if ('trouble' in root) return { dir: null, root: null, trouble: root.trouble }
-  const dir = ours(root.path)
+  const own = ours(root.path)
+  if ('trouble' in own) return { dir: null, root: null, trouble: own.trouble }
+  const dir = own.dir
   for (const check of [join(root.path, KEHIKOT_DIR), dir, ...Object.values(NAMES).map((name) => join(dir, name))]) {
     if (!existsSync(check)) continue
     const escaped = escapes(root.path, check)
@@ -260,7 +265,7 @@ export function oldPapersFile(projectPath: string | null | undefined): string | 
   if (here.path === null) return null
   const root = projectRoot(projectPath)
   if (root === null || 'trouble' in root) return null
-  return moduleFile(root.path, ID, 'papers')
+  return ownFile(root.path, 'papers')
 }
 
 /**
@@ -276,7 +281,9 @@ export function makeDir(projectPath: string | null | undefined): { dir: string |
   if (root === null) return { dir: null, trouble: null }
   if ('trouble' in root) return { dir: null, trouble: root.trouble }
 
-  const dir = ours(root.path)
+  const own = ours(root.path)
+  if ('trouble' in own) return { dir: null, trouble: own.trouble }
+  const dir = own.dir
   const fresh = !existsSync(dir)
   mkdirSync(dir, { recursive: true })
   /* After the mkdir as well as before it, and on the parent as well as on ours.
@@ -309,16 +316,34 @@ export function makeDir(projectPath: string | null | undefined): { dir: string |
 }
 
 /**
- * This module's own folder under a project that has already been resolved.
+ * This module's own folder under a project that has already been resolved, and
+ * the join for one of its files.
  *
- * Never null in practice and typed as never null, because `moduleDir` answers
- * null only for an absent project and every caller here has one — `projectRoot`
- * returned a path. `moduleDir` throws rather than returning null for a bad
- * module id, which is the failure worth being loud about and cannot happen from
- * a constant.
+ * Once the host has moved the project's `.kehikot` to the tree of spaces
+ * (`rootModuleSpace`, which asks `projectOnTree`), it is Root's `.kehikot/modules/checklist/`: checklists are
+ * the whole project's, and the whole project is Root, a space like any other.
+ * The flat `.kehikot/checklist/` moves in on the first read after that, once and
+ * whole (the same call: copied, read back, switched by `moved.json`), and is
+ * kept untouched for the person to remove. Before the move, and in a project an
+ * older host keeps, it is the flat folder exactly as before. A move the protocol
+ * refuses is a sentence, and nothing is read or written.
+ *
+ * `rootModuleSpace` answers null only for an absent project and every caller
+ * here has one — `projectRoot` returned a path. It throws rather than returning
+ * null for a bad module id, which is the failure worth being loud about and
+ * cannot happen from a constant.
  */
-function ours(root: string): string {
-  return moduleDir(root, ID) as string
+function ours(root: string): { dir: string; file: (name: string) => string } | { trouble: string } {
+  const at = rootModuleSpace(root, ID)
+  if (at === null) return { trouble: 'There is no project.' }
+  if ('refused' in at) return { trouble: at.refused }
+  return { dir: at.dir, file: (name) => moduleFile(root, ID, name, at.space) as string }
+}
+
+/** One of this module's files (`<name>.json`, a constant) under a resolved project, wherever its folder is (`ours`); null when it cannot be had. */
+export function ownFile(root: string, name: string): string | null {
+  const own = ours(root)
+  return 'trouble' in own ? null : own.file(name)
 }
 
 /** The project, resolved — or null for "no project", or a sentence for a refusal. */

@@ -755,6 +755,13 @@ beside itself and renamed over), and `lists.json` is written only when what a
 list says, or how many targets it is held against, changed. Everything is under
 `.kehikot/checklist/`, so what this module takes up is that folder's size.
 
+**On the tree of spaces.** Once Kehikot has moved a project's `.kehikot/` to the
+tree of spaces, checklists are the whole project's and so Root's: the same
+layout lives in `.kehikot/modules/checklist/`, beside a `moved.json`. The flat
+`.kehikot/checklist/` moves there once, whole, on the first read after that
+(copied, read back, then switched), and is kept untouched for the person to
+remove.
+
 **Migration** runs on the first read of a layout-1 folder, once: the old file is
 renamed `checklists.v1.json` (the backup), the buckets are written, then
 `lists.json` last — its presence is what says layout 2 is in force. The new

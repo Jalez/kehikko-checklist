@@ -1,7 +1,8 @@
 import { closeSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
-import { isAbsolute, join, relative } from 'node:path'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 
-import { KEHIKOT_DIR } from 'kehikot-module-protocol'
+import { KEHIKOT_DIR, TREE_MODULES, TREE_SPACES, relocateKehikotPath, treeModuleFolder, type MovedEntry } from 'kehikot-module-protocol'
+import { readMoved, readMoves } from 'kehikot-module-protocol/serve'
 
 import { fileId, sectionId, slug, type Placed } from '../list/scope.ts'
 import { MAX_TARGET_PART } from '../list/targets.ts'
@@ -162,8 +163,30 @@ export function placeOf(
 const MAX_FOLDERS = 64
 
 /**
+ * A path under `.kehikot/` that was stored before the folder it names moved —
+ * a target's id spelled back to a path — followed to where it is now: through
+ * its owner's own move into the tree of spaces (`moved.json`, the owner being
+ * the folder the path starts in), then every space folder the host moved since
+ * (`relocateKehikotPath`, the protocol's one rule for this). Anything not under
+ * `.kehikot/`, or that nothing moved, comes back as it was.
+ */
+function followed(root: string, spelled: string): string {
+  const [top, owner] = spelled.split('/')
+  if (top !== KEHIKOT_DIR || !owner) return spelled
+  let moved: MovedEntry[] = []
+  try {
+    moved = readMoved(root, `kehikot.${owner}`)
+  } catch {
+    /* A folder name no module may have (`modules`, `spaces`): already a path in the tree. */
+  }
+  return relocateKehikotPath(spelled, readMoves(root), moved)
+}
+
+/**
  * The folders an epic's own files may be kept in, from the project: every
- * `.kehikot/<folder>/<epic>/` there is, in name order.
+ * `.kehikot/<folder>/<epic>/` there is, and on the tree of spaces every module
+ * folder of the epic's space (`.kehikot/spaces/<epic>/modules/<folder>/`), in
+ * name order.
  *
  * This used to be one folder, spelled with another module's name: the place
  * the paper module keeps an epic's paper. A checklist is held against a
@@ -174,16 +197,21 @@ const MAX_FOLDERS = 64
  * epic's files tomorrow is read the day it does.
  */
 function epicFolders(root: string, epic: string): string[] {
-  const real = inside(root, KEHIKOT_DIR)
-  if (!real) return []
-  let names: string[]
-  try {
-    names = readdirSync(real).sort().slice(0, MAX_FOLDERS)
-  } catch {
-    return []
+  const listed = (folder: string): string[] => {
+    const real = inside(root, folder)
+    if (!real) return []
+    try {
+      return readdirSync(real).sort().slice(0, MAX_FOLDERS)
+    } catch {
+      return []
+    }
   }
-  return names
-    .map((name) => join(KEHIKOT_DIR, name, epic))
+  const modules = dirname(treeModuleFolder([epic], 'x'))
+  return [
+    /* The tree's own two folders are no module's: the epic's space is read below. */
+    ...listed(KEHIKOT_DIR).filter((name) => name !== TREE_SPACES && name !== TREE_MODULES).map((name) => join(KEHIKOT_DIR, name, epic)),
+    ...listed(modules).map((name) => treeModuleFolder([epic], name)),
+  ]
     .filter((folder) => {
       const found = inside(root, folder)
       try {
@@ -311,8 +339,9 @@ export function placeNamed(
   const root = rootOf(projectPath)
   if (!root) return null
   const cut = section.indexOf('#')
-  const at = (cut === -1 ? section : section.slice(0, cut)).replace(/:/g, '/')
-  if (!at) return null
+  const spelled = (cut === -1 ? section : section.slice(0, cut)).replace(/:/g, '/')
+  if (!spelled) return null
+  const at = followed(root, spelled)
   const inPaper = epicFolders(root, epic).map((folder) => join(folder, at))
   const found: { rel: string; id: string }[] = []
   let miss: NamedPlace | null = null
@@ -364,9 +393,12 @@ export function filesNamed(projectPath: string | null | undefined, id: string): 
   const root = rootOf(projectPath)
   if (!root || !id) return []
   const out: string[] = []
-  for (const real of filesSpelled(root, id.replace(/:/g, '/'))) {
+  /* An id stored before its folder moved names the file where it is now. */
+  const at = followed(root, id.replace(/:/g, '/'))
+  const now = at.replace(/\//g, ':')
+  for (const real of filesSpelled(root, at)) {
     const rel = relative(root, real)
-    if (rel && !rel.startsWith('..') && fileId(rel) === id && !out.includes(rel)) out.push(rel)
+    if (rel && !rel.startsWith('..') && (fileId(rel) === id || fileId(rel) === now) && !out.includes(rel)) out.push(rel)
   }
   return out
 }
