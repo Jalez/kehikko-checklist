@@ -77,10 +77,10 @@ describe('a write from the page', () => {
 })
 
 describe('a read', () => {
-  test('carries no ticket; no project is "nowhere", said in the body rather than as a failure', async () => {
+  test('carries the page’s ticket, as every read does since the protocol let a frame read without its cookie; no project is "nowhere", said in the body rather than as a failure', async () => {
     const none = await everyChecklist(null)
     expect(none.nowhere).toBe(true)
-    expect(carried).toEqual([{ method: 'GET', path: '/api/checklists', ticket: null }])
+    expect(carried).toEqual([{ method: 'GET', path: '/api/checklists', ticket: TICKET }])
   })
 
   test('a checklist that is not there is the server’s own answer, read out of a refusal', async () => {
