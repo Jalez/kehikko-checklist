@@ -2,6 +2,7 @@
 import { run } from 'kehikot-module-protocol/run'
 
 import { answer, BUILD, MANIFEST, stream, TICKET } from './doors.ts'
+import { forRefBefore } from './forRef.ts'
 import { ID, PREFERRED_PORT } from './manifest.ts'
 import { startWorkQueue } from './workQueue.ts'
 
@@ -24,6 +25,8 @@ await run({
   stream,
   build: BUILD,
   ticket: TICKET,
+  /* An answer pressed in another module's page proves its sender from headers `answer` is not given (forRef.ts). */
+  before: forRefBefore(),
 })
 
 /* Where test steps go, in the words of the work queue the host names (workQueue.ts). */

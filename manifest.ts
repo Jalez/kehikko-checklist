@@ -1,4 +1,5 @@
 import { CHECKLIST_HOLDER, MANIFEST_KIND, MODULE_FOLDERS, PROTOCOL, manifestSchema, type Manifest } from 'kehikot-module-protocol'
+import { FOR_REF_ANSWER_PATH, FOR_REF_PATH } from './list/for-ref-paths.ts'
 import pkg from './package.json'
 /* This module's introduction (protocol 2.57.0): slides the host shows in its introduction dialog. Also
    read as a file from the repository, so a person can watch it before the module runs or is installed. */
@@ -480,6 +481,8 @@ export const MANIFEST: Manifest = manifestSchema.parse({
       tools: { list: 'checklists', create: 'create_checklist', add: 'add_checklist_item', hold: 'hold_checklist', check: 'check_item' },
       /* 2.85.0: `checklists` also takes `format: 'json'` and answers the protocol's JSON shapes. */
       formats: ['json'],
+      /* 2.190.0: the standing checklist for one ref, and the person's answer pressed in another module's page (forRef.ts). */
+      forRef: { read: FOR_REF_PATH, answer: FOR_REF_ANSWER_PATH },
     },
     /* 2.85.0: the one folder this module keeps under `.kehikot/`, and is the only writer of. */
     [MODULE_FOLDERS]: {

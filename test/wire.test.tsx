@@ -88,3 +88,19 @@ test('a host that has never heard of parts leaves the page with none', () => {
   expect(seen.where).toBe('hosted')
   expect(seen.parts).toBe('')
 })
+
+test('a change of this module’s own folder moves `written`, and another module’s does not', () => {
+  const at = (source: string, when: string) => ({ source, epic: null, at: when })
+  let written = ''
+  function Own() {
+    written = useKehikot('kehikot.checklist', () => {}).written
+    return null
+  }
+  render(<Own />)
+  act(() => greet({ content: [at('kehikot.notes', '2026-12-17T00:00:00.000Z')] }))
+  const before = written
+  act(() => context({ content: [at('kehikot.notes', '2026-12-17T00:00:01.000Z')] }))
+  expect(written).toBe(before)
+  act(() => context({ content: [at('kehikot.notes', '2026-12-17T00:00:01.000Z'), at('kehikot.checklist', '2026-12-17T00:00:02.000Z')] }))
+  expect(written).not.toBe(before)
+})

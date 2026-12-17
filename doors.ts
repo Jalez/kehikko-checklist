@@ -52,6 +52,8 @@ import { outlineOf } from './file/outline.ts'
 import { MAX_RUN_REFS, runsFor, setHidden, type RunItem } from './list/runs.ts'
 import { FROM_A_RUN, RUN_STATE_WORDS, runItemText } from './list/run-words.ts'
 import { workQueueNow } from './workQueue.ts'
+import { readForRef } from './forRef.ts'
+import { FOR_REF_PATH } from './list/for-ref-paths.ts'
 
 /**
  * Every door this app answers on that is not the page itself.
@@ -2082,6 +2084,9 @@ export function answerAt(
       .slice(0, MAX_RUN_REFS)
     return ok({ ok: true, ...runsFor(project(query.get('project')), refs) })
   }
+
+  /* The one standing checklist a ref uses, for another module's page (forRef.ts). Its answering route is not here: `answer` is given no proof of who asks. */
+  if (path === FOR_REF_PATH && method === 'GET') return readForRef(project(query.get('project')), query)
 
   if (path === '/api/storage' && method === 'GET') {
     return ok({ ok: true, ...usage(project(query.get('project'))) })
