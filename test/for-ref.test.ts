@@ -8,7 +8,8 @@ import { CHECKLIST_HOLDER, checklistForRef, serviceDescriptor, type ChecklistFor
 import { TICKET, answer, answerAt } from '../doors.ts'
 import { forRefBefore, type Vouch } from '../forRef.ts'
 import { FOR_REF_ANSWER_PATH, FOR_REF_PATH } from '../list/for-ref-paths.ts'
-import { change, held } from '../list/checklists.ts'
+import { change, held, inFront } from '../list/checklists.ts'
+import { NOTHING_READ } from '../list/standing.ts'
 import { MANIFEST } from '../manifest.ts'
 import { ASK } from '../project.ts'
 
@@ -44,6 +45,15 @@ async function press(body: Record<string, unknown>, vouch: Vouch = TRY, info = p
   const response = (await forRefBefore(vouch)(request, info)) as Response
   return { status: response.status, body: (await response.json()) as Record<string, unknown> }
 }
+/** A list held on the ref by hand, and sorted before the standing one: on the ref, and not the one its type uses. */
+function heldByHand() {
+  const made = change({ op: 'create', name: 'A one-off', by: 'the person' }, dir)
+  if (!made.ok) throw new Error(made.error)
+  change({ op: 'hold', id: made.id, target: { kind: 'ref', ref: 'gh#7' }, by: 'the person' }, dir)
+  change({ op: 'add', id: made.id, text: 'Just for this one', by: 'the person' }, dir)
+  const instance = held(made.id, { kind: 'ref', ref: 'gh#7' }, dir).held!
+  return { id: made.id, item: instance.rows[0]!.item.id }
+}
 const agent = (args: Record<string, unknown>) =>
   answerAt('POST', '/mcp', new URLSearchParams(), { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'check_item', arguments: { project: dir, checklist: list, ref: 'gh#7', ...args } } }, null)!.body as { result: { isError?: boolean; content: { text: string }[] } }
 
@@ -61,6 +71,13 @@ describe('reading', () => {
       ['Screenshots attached', 'blocked', false, 'no camera'],
     ])
     expect(said(read().body).standing!.name).toBe('What a pull request owes')
+  })
+
+  test('the one chosen for the type, also when another list is held on the same ref', () => {
+    const other = heldByHand()
+    const { instances } = inFront({ ladders: [], selection: ['gh#7'], read: { ...NOTHING_READ, types: { 'gh#7': 'pr' } } }, dir)
+    expect(instances.map((one) => one.checklist.id)).toEqual([other.id, list])
+    expect(said(read().body).standing!.id).toBe(list)
   })
 
   test('none chosen for the type: null, and one line saying how to make one', () => {
@@ -98,9 +115,8 @@ describe('answering', () => {
   })
 
   test('a list the ref does not use is refused, and nothing is written', async () => {
-    const other = change({ op: 'create', name: 'Another', by: 'the person' }, dir)
-    if (!other.ok) throw new Error(other.error)
-    expect((await press({ checklist: other.id, item: 'x', state: 'passed' })).status).toBe(409)
+    const other = heldByHand()
+    expect((await press({ checklist: other.id, item: other.item, state: 'passed' })).status).toBe(409)
     expect(held(other.id, { kind: 'ref', ref: 'gh#7' }, dir).held!.done).toBe(0)
   })
 })
