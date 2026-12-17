@@ -258,6 +258,11 @@ export interface Kehikot {
    */
   content: string
   /**
+   * The same, for this module's own folder only: an answer written by its server for another module's page
+   * (forRef.ts), which no press or agent's call here announced. The lists are read again when it moves.
+   */
+  written: string
+  /**
    * Ask the host what the trackers last said about these refs, with the
    * detail a checklist is checked against — description, files, head commit,
    * approvals. Null for every no: no host, a host too old to know the method,
@@ -415,6 +420,7 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
     const said = Array.isArray(context?.content) ? context.content : []
     return contentStamp(said, { sources: [...new Set(said.map((one) => one.source))] })
   }, [context])
+  const written = useMemo(() => contentStamp(Array.isArray(context?.content) ? context.content : [], { sources: [id] }), [context, id])
 
   const pickProject = useCallback(async (): Promise<{ path: string; name: string } | null> => {
     try {
@@ -506,6 +512,7 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
       marks,
       parts,
       content,
+      written,
       readTracker,
       readProject,
       readSummary,
@@ -540,6 +547,7 @@ export function useKehikot(id: string, onGoto: GotoHandler, onDoor?: () => void,
       marks,
       parts,
       content,
+      written,
       readTracker,
       readProject,
       readSummary,

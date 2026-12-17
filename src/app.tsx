@@ -244,6 +244,7 @@ export function App() {
     marks,
     parts,
     content,
+    written,
     readTracker,
     readProject,
     readSummary,
@@ -505,7 +506,7 @@ export function App() {
     }
     /* `frontKey` and not `front`: the value, not the identity. */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectPath, epic, frontKey, stamp])
+  }, [projectPath, epic, frontKey, stamp, written])
 
   /**
    * What is in front once the parts focus is taken into account.
