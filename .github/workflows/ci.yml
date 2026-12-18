@@ -11,3 +11,17 @@ permissions:
 jobs:
   ci:
     uses: Jalez/kehikko-desktop/.github/workflows/module-ci.yml@main
+
+  # The check the shared workflow does not run: what a big folder costs (dev/budget.ts).
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: |
+          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+      - run: bun install --frozen-lockfile
+      - run: bun run check:budget

@@ -1,8 +1,3 @@
-# A DOM for every test file, registered once.
-#
-# The rendering tests need one and the pure ones do not care, and a preload is
-# cheaper to reason about than two suites with different globals — the failure
-# where a component test runs without a document is a stack trace nobody reads as
-# "wrong config".
 [test]
-preload = ["./test/setup.ts"]
+# Nothing of the person's running app reaches a scenario, and the module reads a registry of its own.
+preload = ["./behaviour/setup.ts"]

@@ -1,0 +1,10 @@
+{
+  "UC-CHECKLIST-6": "Whether a list for one module is in front depends on which containers the canvas has picked out, which the host hands the page in its context frame; the world has no stand-in for that frame (fakeKehikot answers methods, not the context).",
+  "UC-CHECKLIST-17": "The parts of the epic picked in the bar reach the page in the host's context (context.parts) and are narrowed there by the protocol's useFocus; the world has no stand-in for that context.",
+  "UC-CHECKLIST-18": "The sentence is drawn from the canvas selection and the picked containers in the host's context, which the world has no stand-in for.",
+  "UC-CHECKLIST-19": "Visual: the ring, the sparkline, the tiles and the level for each container size. This module has the Playwright probes in dev/ and no visual shots run in CI yet.",
+  "UC-CHECKLIST-27": "Which work queue is installed is asked of Kehikot (services.find), which fakeKehikot does not answer; without one, nothing here names a queue.",
+  "UC-CHECKLIST-29": "Copying needs a second project the host vouches for (the person picks it in Kehikot's dialog, projects.pick); fakeKehikot holds one project and does not answer projects.pick.",
+  "UC-CHECKLIST-34": "The older stores were written by releases before layout 2; a scenario would have to hand-write their formats, which only the migration code spells. Walk it with a store a person kept from such a release.",
+  "UC-CHECKLIST-37": "Does not hold end to end: the page reads a GitLab task's type as task, and /api/here drops it (refsRead in doors.ts takes issue, mr and pr only), so the task is left undecided and no list is shown. Fix the door, then walk it."
+}

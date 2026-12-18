@@ -348,8 +348,7 @@ export const MANIFEST: Manifest = manifestSchema.parse({
    * How to use it, for a person (protocol 2.52.0): plain text the host draws as "How to use" — headings
    * and bullet lists, never markup or links. The rules, not a tour: which ONE thing it shows and how
    * that is chosen, the one checklist per type, standing versus one-off, who changes what, where test
-   * steps go, and what each state means. Bounded by the protocol's `HELP_LIMITS`; `test/manifest.test.ts`
-   * holds it to them.
+   * steps go, and what each state means. Bounded by the protocol's `HELP_LIMITS`.
    */
   help: HELP,
   intro,
@@ -474,7 +473,7 @@ export const MANIFEST: Manifest = manifestSchema.parse({
   },
   /* The service other modules use this one through (protocol 2.83.0), so none of them names it: the
      person's checklists, held against work, answered item by item. The tools on this module's door
-     are said here and nowhere else; `test/services.test.ts` holds them to the door. */
+     are said here and nowhere else. */
   services: {
     [CHECKLIST_HOLDER]: {
       name: 'Checklist',

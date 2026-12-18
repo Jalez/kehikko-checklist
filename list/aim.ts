@@ -80,8 +80,7 @@ import { MODULE_ID } from 'kehikot-module-protocol'
  * control is offered, because there is nothing to turn off. The page is the
  * page it was.
  *
- * Pure. Strings and small records in, strings and small records out, so
- * `test/aim.test.ts` is a table of canvases.
+ * Pure. Strings and small records in, strings and small records out.
  */
 
 /** A place in a document, as the wire carries one and as this app spells it back onto a request. */

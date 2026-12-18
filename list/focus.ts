@@ -65,7 +65,7 @@ import type { Target } from './targets.ts'
  * Nothing here ticks, unticks, holds or releases: a list put aside keeps its
  * ticks in the file, under its own target, and is back when the pick is.
  *
- * Pure. `test/focus.test.ts` is a table.
+ * Pure.
  */
 
 /** What one item is called in the protocol's sentence for an empty page. */

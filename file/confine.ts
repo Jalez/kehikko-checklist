@@ -21,8 +21,7 @@ import { isAbsolute, relative, resolve, sep } from 'node:path'
  * program chose, and owes itself the confinement check it would owe any other".
  * A hole here reads `~/.ssh/id_ed25519` off disk because a message named it.
  *
- * It is small on purpose, it is pure apart from its `realpath` calls, and
- * `test/confine.test.ts` exists entirely to try to get past it.
+ * It is small on purpose, and it is pure apart from its `realpath` calls.
  *
  * ## Two checks, and neither is sufficient alone
  *
