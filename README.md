@@ -673,8 +673,7 @@ The paper half is **migrated**, once and idempotently, on read: a hand-written
 list of what a paper owes is not a special kind of thing under the new model — it
 is an ordinary checklist held against a paper target. Every line, every id, every
 tick with its author, its time, its `viaMcp` and its note comes across, and
-`papers.json` is left on disk. See `list/checklists.ts` and
-`test/migration.test.ts`. Under assignment such a list comes across **held
+`papers.json` is left on disk. See `list/checklists.ts`. Under assignment such a list comes across **held
 against its paper**, ticks or no ticks, because being about one paper was the
 whole meaning of the old store's key.
 
@@ -686,8 +685,7 @@ owner's own file: seven chapter lists, held against nothing, waiting to be held
 on their edit pages. No tick is touched. The field is `optional()` in the schema
 rather than defaulted, deliberately, so that an absent array (an older file)
 and an empty one (somebody released every target) stay two different facts and
-a release does not undo itself on the next read. `test/targets.test.ts` opens a
-copy of the owner's real store and asserts all of it.
+a release does not undo itself on the next read.
 
 The move out of `data/` is a second one, and it is a script rather than a read
 because this store has no project column — nothing in the old file says which
@@ -702,7 +700,7 @@ It copies, reads the new file back **off disk**, checks every checklist, item
 and tick survived, and only then renames `data/checklists.json` to
 `data/checklists.json.migrated` — renamed, never deleted. A migration that
 half-happens leaves somebody's lists in two places with nothing to say which is
-current, which is worse than one that never started. See `test/migrate.test.ts`.
+current, which is worse than one that never started.
 
 Two arguments from the deleted files were carried rather than deleted with them,
 because they are still true: the store **refuses to write when its file will not
@@ -771,7 +769,7 @@ takes out what was written and puts the old file back. Idempotent: an
 interrupted migration starts again from the backup. A hold migrated from layout
 1 takes its list's `at` as `since`, the earliest it can have been made.
 
-**Measured** (`test/storage.test.ts`): one list held
+**Measured** (`bun run check:budget`, `dev/budget.ts`, which CI runs): one list held
 against 50,000 references with 5,000 ticks — a 1.1 MB layout-1 file — migrates
 in ~120 ms; then a context asking about two references takes ~0.4 ms, the list
 of every checklist ~0.1 ms, a tick ~0.8 ms and a hold ~0.6 ms, and a tick
@@ -844,26 +842,11 @@ $ curl -s -X POST -H 'content-type: application/json' -d '{"op":"create","name":
 
 ## Measured, not assumed
 
-`bun run test` covers the wire-independent half — 370 tests across the store,
-where it lives and what it refuses (a null project, a relative path, and either
-level of the folder — `.kehikot/` or `checklist/` — resolving outside the project
-after `realpath`), the move out of `data/`, the migration of a real
-`papers.json`, target identity, holding and releasing (`test/targets.test.ts`,
-which also opens a copy of the owner's real store — seven chapter lists and no
-ticks — and asserts every list, item and tick survives the read and comes
-across held against nothing), every MCP tool's argument validation, `/api/here`
-against a project with two chapters and two lists, the components (with every
-case on the reading page asserting the absence of the old `Reading` /
-`change` / "not held here" row beside whatever it asserts the presence of), the
-section scanner against the owner's real thesis, the scope ladder as a table of
-cases, which lists are in front of a reader as another one
-(`test/holding.test.ts`, whose fixture is a paper with several chapters, a list
-per chapter and one for the whole thing, and a reader who walks out of the
-chapter a list is about and back into it, because the bug it exists to prevent
-cannot happen in a document with one section in it), and the fence —
-`test/confine.test.ts` exists entirely to try to get past it.
+What the module does is walked end to end: `bun run test` plays the scenarios in `behaviour/`, one per use
+case in `docs/use-cases.md`, against the real module in a temporary project, with the protocol's stand-in
+Kehikot. What a big folder costs is `bun run check:budget`.
 
-happy-dom performs no layout, so what fits at a size is measured in a browser
+Nothing in the scenarios lays out a page, so what fits at a size is measured in a browser
 or not at all. Two Playwright probes are in the repository; a third needs no
 Playwright:
 
@@ -928,9 +911,8 @@ six ordinary items this module used to spend 160 of its 300 pixels above the
 first item and show none of them whole; it now spends 78, the items own the rest
 of the frame and scroll inside it with the name and the target pinned above, and
 a small scroll settles one pixel off an item boundary rather than through the
-middle of a line. A component test cannot say any of that: happy-dom has no
-layout, so `test/room.test.ts` holds the thresholds and the probe holds the
-pixels they came from.
+middle of a line. Only a browser can say any of that: `src/view/room.ts` holds
+the thresholds and the probe holds the pixels they came from.
 
 ## No second frame, because the host already drew the first one
 

@@ -510,7 +510,7 @@ export const MAX_LISTS = 200
  * all, and there does not: since layout 2 (`list/book.ts`) a context opens
  * only the buckets of what is in front, and a tick writes only the bucket it
  * lands in, so a list held against fifty thousand references costs a reader
- * what one held against five does (`test/storage.test.ts` measures it). What
+ * what one held against five does (README, "The layout"). What
  * grows is the folder, and the folder is a thing a person can see and choose
  * to trim: View → Storage, and Purge (`list/storage.ts`).
  */

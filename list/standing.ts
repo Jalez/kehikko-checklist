@@ -56,8 +56,8 @@ import type { Target } from './targets.ts'
  * particular role are counted as being there under another angle
  * (`elsewhere`), so the pane can offer that angle.
  *
- * Pure: the store reads it in `inFront`, the tick reads it to decide whether a
- * tick holds the ref, and `test/standing.test.ts` is a table.
+ * Pure: the store reads it in `inFront`, and the tick reads it to decide whether a
+ * tick holds the ref.
  */
 
 /** What a checklist can apply to. `task` is a GitLab task: see `typeOfRow`. */

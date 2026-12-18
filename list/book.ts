@@ -52,8 +52,8 @@ import { choicesOf, type Choices } from './choices.ts'
  * in front plus one for the paper and one per container — never the list's
  * whole history — and a tick rewrites the one bucket it lands in.
  *
- * Measured, not hoped: `test/storage.test.ts` holds a list against fifty
- * thousand references and bounds what a context and a tick cost.
+ * Measured when it was built (README, "The layout"): a list held against fifty
+ * thousand references, and what a context and a tick cost.
  *
  * ## Everything is under one folder
  *

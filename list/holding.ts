@@ -77,9 +77,9 @@ import { readKey, targetKey, type Target } from './targets.ts'
  * asked for instead of "not held here": not a claim about a list, just the
  * lists that ARE here.
  *
- * Pure. Strings in, targets out, so `test/holding.test.ts` can be a table of
- * positions in a paper with several chapters — because the bug this exists to
- * prevent cannot happen in a document with one section in it.
+ * Pure. Strings in, targets out. `behaviour/holding.feature` walks a paper with
+ * several chapters — because the bug this exists to prevent cannot happen in a
+ * document with one section in it.
  */
 
 /** One checklist, in front of the reader against one of its targets. */
