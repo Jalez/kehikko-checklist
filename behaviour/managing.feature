@@ -57,3 +57,18 @@ Feature: Managing the lists
     And the person ticks "Changelog written" on "Release prep" for "gh#51"
     And the person confirms the purge
     Then the person is refused with "preview"
+
+  @UC-CHECKLIST-31
+  Scenario: A purge is refused when a line was answered on a target it would take since its preview
+    Given the person made the one-off checklist "Release prep"
+    And "Release prep" has the lines "Changelog written, Tagged"
+    And the person holds "Release prep" against "gh#50"
+    And the person ticks "Changelog written" on "Release prep" for "gh#50"
+    And the tracker reads "gh#50" as an issue closed on "2026-09-01"
+    When the person previews a purge of items finished over 30 days ago
+    Then the preview takes 1 target and 1 tick
+    When the person ticks "Tagged" on "Release prep" for "gh#50"
+    And the person confirms the purge
+    Then the person is refused with "preview"
+    When the person picks "gh#50"
+    Then "Release prep" for "gh#50" reads "Changelog written: passed, Tagged: passed"

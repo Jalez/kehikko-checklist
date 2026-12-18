@@ -467,7 +467,7 @@ page, because the next thing to do with it is say what it is held against.
 - **A store inside the project.**
   `<projectPath>/.kehikot/checklist/` holds every list, every item, every hold
   and every tick for that project (`lists.json` and `targets/`), with the
-  `papers.json` it migrates from beside it. The folder names, the joins and the `.gitignore` text are
+  `papers.json` it migrates from beside it. The folder names and the joins are
   `kehikot-module-protocol`'s, so four modules cannot spell them four ways.
 
   `.kehikot` is the app; a *kehikko* is one canvas. Both words appear in this
@@ -489,20 +489,11 @@ page, because the next thing to do with it is say what it is held against.
   `process.cwd()`: a guessed location writes somebody's list into a repository
   they will never open, under a screen saying it was saved.
 
-  **The folder is ignored, once.** `.kehikot/` — the whole of it, not this one
-  module's folder inside it — is appended to the project's `.gitignore` the first
-  time this module's folder is made, with a comment saying what it is and that
-  removing the rule is how you share it. Append-only, never a rewrite: this is a
-  file in the user's own repository.
-
-  The search for a repository walks UP from the project, and the write stays at
-  the project root. A real case forced that: the thesis at
-  `…/CS-DEGREE/05_drafts/thesis_latex` has no `.git` of its own and sits inside
-  the CS-DEGREE repository, so a `<project>/.git` check would have left its
-  `.kehikot/` turning up in somebody's `git status` with nothing ignoring it. Git
-  honours a `.gitignore` in any directory, so a rule beside the folder does the
-  job without this app editing a file three levels up. A project with no `.git`
-  anywhere above it gets nothing.
+  **Whether the folder is shared is Kehikot's, not this module's.** Checklist
+  never touches the project's `.gitignore`. Whether `.kehikot/` is ignored or
+  shared in git is a setting per project in Kehikot, written in one place by the
+  host; modules used to append the rule themselves, could not take it back, and
+  did it at a moment nobody saw.
 - **Its MCP door**, `/mcp`, with eleven tools:
 
 ```
@@ -799,9 +790,12 @@ Choose a scope and an age, in days or months:
 
 **Preview** says which lists, how many targets and ticks, and the bytes it frees,
 and writes nothing. **Purge…** arms and a second press confirms. The preview
-carries a digest of exactly what it would remove; if the folder no longer plans
-the same (somebody ticked in between), the purge is refused and asks for a new
-preview. Changing any choice drops the preview.
+carries a digest of exactly what it would remove: every list, every target and
+every tick on each target, with when it was made. If any of that differs when
+the purge is confirmed — a target now in scope or out of it, a line answered,
+changed or taken back on a target it would take — the purge is refused and asks
+for a new preview, so nothing is removed that the preview did not count.
+Changing any choice drops the preview.
 
 **A backup is kept for 30 days by default**, in `purged/<when>.json`, listed in
 Storage with its size and expiry, with *Put back* (restores what is not there

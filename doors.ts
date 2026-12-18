@@ -589,7 +589,8 @@ function refsRead(query: URLSearchParams, selection: readonly string[]): RefsRea
   const types: Record<string, ItemType> = Object.create(null)
   for (const row of query.getAll('type').slice(0, MAX_KINDS)) {
     const [ref, type] = str(row, MAX_PROJECT).split('\t')
-    if (ref && front.has(ref) && (['issue', 'mr', 'pr'] as string[]).includes(type ?? '')) types[ref] = type as ItemType
+    /* A GitLab task is its own type (`typeOfRow`): dropping it here left the item undecided and its list unshown. */
+    if (ref && front.has(ref) && (['issue', 'mr', 'pr', 'task'] as string[]).includes(type ?? '')) types[ref] = type as ItemType
   }
   const roles: Record<string, Role[]> = Object.create(null)
   for (const row of query.getAll('roles').slice(0, MAX_KINDS)) {
