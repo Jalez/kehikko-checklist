@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import { trackerRowSchema, type RunResult, type TrackerRow } from 'kehikot-module-protocol'
 import { fakeKehikot, type FakeKehikot } from 'kehikot-module-protocol/testing'
@@ -40,6 +40,8 @@ export interface Here {
 
 export class ChecklistWorld implements GherkinWorld {
   readonly dir: string
+  /** A folder beside the project that no project holds: what a path out of the project reaches. */
+  readonly outside: string
   readonly host: FakeKehikot
   /** The refs the person has picked on the canvas, in order. */
   picked: string[] = []
@@ -71,6 +73,7 @@ export class ChecklistWorld implements GherkinWorld {
 
   constructor() {
     this.dir = realpathSync(mkdtempSync(join(tmpdir(), 'kehikko-checklist-project-')))
+    this.outside = realpathSync(mkdtempSync(join(tmpdir(), 'kehikko-checklist-outside-')))
     this.host = fakeKehikot({ project: this.dir, projectName: 'Shop', projectId: 'shop-0001', modules: [MANIFEST] })
   }
 
@@ -107,6 +110,36 @@ export class ChecklistWorld implements GherkinWorld {
     const at = join(this.dir, path)
     mkdirSync(dirname(at), { recursive: true })
     writeFileSync(at, text)
+  }
+
+  /** A file in the folder outside the project. */
+  writeOutside(path: string, text: string): void {
+    const at = join(this.outside, path)
+    mkdirSync(dirname(at), { recursive: true })
+    writeFileSync(at, text)
+  }
+
+  /** `link` in the project made a symlink to `target` in the folder outside (`.` is that folder itself). */
+  link(link: string, target: string): void {
+    const at = join(this.dir, link)
+    mkdirSync(dirname(at), { recursive: true })
+    symlinkSync(target === '.' ? this.outside : join(this.outside, target), at)
+  }
+
+  /**
+   * A path or an id as a scenario spells an attack on the fence. `ELSEWHERE` is the name of the folder outside, so
+   * `../ELSEWHERE/secret.tex` climbs out of the project into it, and `/OUTSIDE` is that folder's absolute path.
+   */
+  spelled(path: string): string {
+    return path
+      .replaceAll('/OUTSIDE', this.outside)
+      .replaceAll('ELSEWHERE', basename(this.outside))
+  }
+
+  /** A path the page is handed as a passage: absolute, under the project unless it says otherwise. */
+  passagePath(path: string): string {
+    const spelled = this.spelled(path)
+    return isAbsolute(spelled) ? spelled : join(this.dir, spelled)
   }
 
   /** The tracker's row for one ref. */
@@ -231,5 +264,6 @@ export class ChecklistWorld implements GherkinWorld {
     ASK.options = this.kept
     await this.host.close()
     rmSync(this.dir, { recursive: true, force: true })
+    rmSync(this.outside, { recursive: true, force: true })
   }
 }

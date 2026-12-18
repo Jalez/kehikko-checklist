@@ -59,6 +59,7 @@ scenario walks the use case, not that every word of the line is tested.
 ## Where it lives, and who may write
 
 - **UC-CHECKLIST-32** My lists live inside the project, under `.kehikot/`, and Checklist leaves the project's `.gitignore` alone (whether `.kehikot/` is shared is Kehikot's setting); a folder Kehikot does not hold as a project is refused.
+- **UC-CHECKLIST-38** Checklist opens nothing outside the project: a path or an id that climbs out with `..`, one that is absolute outside the project, and one that reaches a symlink out of it name nothing, so no list is held against it and the page's outline does not offer it.
 - **UC-CHECKLIST-33** Only this module's own page can change anything from a press; a press from anywhere else is refused.
 - **UC-CHECKLIST-34** A store written by an older release (one file, the paper store, the old `data/` folder) is moved to the current layout once, with nothing lost.
 - **UC-CHECKLIST-35** Another module's page shows the standing checklist for one ref and takes my answers there; the record says where I pressed, and only a module's server that proves who it is may send them.

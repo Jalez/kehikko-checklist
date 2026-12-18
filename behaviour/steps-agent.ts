@@ -23,6 +23,13 @@ async function check(w: ChecklistWorld, line: string, list: string, ref: string,
   await w.call('check_item', { checklist: w.listId(list), item: await w.itemId(list, line), ref, ...extra })
 }
 
+/** How many places a list is held against by hand, as the door's JSON answer names them. */
+async function heldAgainst(w: ChecklistWorld, list: string, n: number): Promise<void> {
+  const said = await w.call('checklists', { checklist: w.listId(list), format: 'json' })
+  const held = (JSON.parse(said.text) as { held: string[] }).held
+  if (held.length !== n) throw new Error(`${list} is held against ${JSON.stringify(held)}`)
+}
+
 export const agentSteps = defineSteps<ChecklistWorld>((define) => {
   /* ------------------------------------------------------------ reading */
 
@@ -74,7 +81,13 @@ export const agentSteps = defineSteps<ChecklistWorld>((define) => {
     w.call('drop_checklist_item', { checklist: w.listId(String(list)), item: await w.itemId(String(list), String(line)), person_asked: String(asked) }),
   )
   define('the agent adds the line {string} just for {string}', (w, text, ref) => w.call('add_item_for', { ref: String(ref), text: String(text) }))
-  define('the agent holds {string} against the container of {string} in the space {string}', (w, list, module, space) =>
+  define('the agent holds {string} against the path {string} of {string}', (w, list, path, epic) =>
+    w.call('hold_checklist', { checklist: w.listId(String(list)), epic: String(epic), path: w.spelled(String(path)) }),
+  )
+  define('the agent holds {string} against the section {string} of {string}', (w, list, section, epic) =>
+    w.call('hold_checklist', { checklist: w.listId(String(list)), epic: String(epic), section: w.spelled(String(section)) }),
+  )
+    define('the agent holds {string} against the container of {string} in the space {string}', (w, list, module, space) =>
     w.call('hold_checklist', { checklist: w.listId(String(list)), instance: `${String(space)}:${String(module)}` }),
   )
 
@@ -106,6 +119,8 @@ export const agentSteps = defineSteps<ChecklistWorld>((define) => {
     const now = rows.map((one) => one.item.text).join(', ')
     if (now !== said) throw new Error(`the lines of ${list} are ${JSON.stringify(now)}`)
   })
+  define('{string} is held against nowhere', (w, list) => heldAgainst(w, String(list), 0))
+  define('{string} is held against one place', (w, list) => heldAgainst(w, String(list), 1))
   define('the door offers no tool to remove a checklist', async (w) => {
     const tools = await w.tools()
     const removing = tools.filter((one) => /forget|remove|delete|purge/.test(one))

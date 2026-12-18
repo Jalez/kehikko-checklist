@@ -64,7 +64,15 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
     w.epic = String(epic)
     w.write(String(path), `\\section{${String(path)}}\\label{sec:one}\n\nWords.\n`)
   })
-  define('the project is a git repository', (w) => {
+  define('the paper\'s folder of {string} holds {string} and {string}', (w, epic, one, two) => {
+    w.epic = String(epic)
+    for (const path of [String(one), String(two)]) {
+      w.write(join('.kehikot', 'paper', String(epic), path), `\\section{${path}}\\label{sec:one}\n\nWords.\n`)
+    }
+  })
+  define('a file outside the project, {string}, reads {string}', (w, path, text) => w.writeOutside(String(path), String(text)))
+  define('{string} in the project links to {string} outside it', (w, link, target) => w.link(String(link), String(target)))
+    define('the project is a git repository', (w) => {
     mkdirSync(join(w.dir, '.git'), { recursive: true })
   })
 
@@ -103,7 +111,10 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
     pressed(w, { op: 'hold', id: w.listId(String(list)), epic: String(epic), section: fileId(String(path)) }),
   )
   define('the person holds {string} against the paper of {string}', (w, list, epic) => pressed(w, { op: 'hold', id: w.listId(String(list)), epic: String(epic) }))
-  define('the person adds the line {string} just for {string}', (w, text, ref) => pressed(w, { op: 'add-for', ref: String(ref), text: String(text) }))
+  define('the person holds {string} against the section {string} of {string}, if the page lets it', (w, list, section, epic) =>
+    w.press('/api/checklist', { op: 'hold', id: w.listId(String(list)), epic: String(epic), section: w.spelled(String(section)) }),
+  )
+    define('the person adds the line {string} just for {string}', (w, text, ref) => pressed(w, { op: 'add-for', ref: String(ref), text: String(text) }))
 
   /* ------------------------------------------------------------ answering on the page */
 
