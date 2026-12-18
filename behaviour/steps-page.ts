@@ -45,6 +45,12 @@ async function runItems(w: ChecklistWorld, ref: string): Promise<RunItem[]> {
   return items.filter((one) => !one.hidden)
 }
 
+/** The files the page's outline offers, as `/api/outline` last answered; null when it offered no outline. */
+function outlined(w: ChecklistWorld): string[] | null {
+  const outline = w.answered?.outline as { files: { name: string }[] } | null | undefined
+  return outline ? outline.files.map((one) => one.name) : null
+}
+
 export const pageSteps = defineSteps<ChecklistWorld>((define) => {
   /* ------------------------------------------------------------ looking */
 
@@ -148,7 +154,21 @@ export const pageSteps = defineSteps<ChecklistWorld>((define) => {
 
   /* ------------------------------------------------------------ the project */
 
-  define('the project has no .gitignore', (w) => same(w.read('.gitignore'), null, "the project's .gitignore"))
+  define('the person opens the outline of {string}', async (w, path) => {
+    w.answered = await w.get('/api/outline', { project: w.dir, path: w.passagePath(String(path)) })
+  })
+  define('the outline offers {string}', (w, name) => {
+    const files = outlined(w)
+    if (!files?.includes(String(name))) throw new Error(`the outline offers ${JSON.stringify(files)}`)
+  })
+  define('the outline does not offer {string}', (w, name) => {
+    const files = outlined(w)
+    if (files === null || files.includes(String(name))) throw new Error(`the outline offers ${JSON.stringify(files)}`)
+  })
+  define('the outline offers nothing', (w) => {
+    if (outlined(w) !== null) throw new Error(`the outline offers ${JSON.stringify(outlined(w))}`)
+  })
+    define('the project has no .gitignore', (w) => same(w.read('.gitignore'), null, "the project's .gitignore"))
   define('the project holds the checklists under {string}', (w, folder) => {
     const { dir } = dataDir(w.dir)
     if (!dir || !dir.startsWith(join(w.dir, String(folder))) || !existsSync(dir)) throw new Error(`the checklists are kept at ${dir}`)
