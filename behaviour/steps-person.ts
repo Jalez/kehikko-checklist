@@ -45,6 +45,9 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
 
   define('the tracker reads {string} as an issue', (w, ref) => w.track(String(ref), { kind: 'issue' }))
   define('the tracker reads {string} as a pull request', (w, ref) => w.track(String(ref), { kind: 'change' }))
+  define('the tracker reads {string} as a GitLab task', (w, ref) =>
+    w.track(String(ref), { kind: 'issue', tracker: 'gitlab', host: 'gitlab.com', repo: 'shop/app', workItem: 'task' }),
+  )
   define('the tracker reads {string} as a pull request the person reviews', (w, ref) => w.track(String(ref), { kind: 'change', myRoles: ['reviewer-asked'] }))
   define('the tracker reads {string} as a pull request whose pipeline passed at {string}', (w, ref, sha) =>
     w.track(String(ref), { kind: 'change', pipeline: 'success', detail: { headSha: String(sha), readAt: '2026-12-10T08:00:00.000Z' } }),
@@ -68,6 +71,7 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
   /* ------------------------------------------------------------ the person's lists */
 
   define('the person made the standing checklist {string} for issues', (w, name) => make(w, String(name), ['issue']))
+  define('the person made the standing checklist {string} for tasks', (w, name) => make(w, String(name), ['task']))
   define('the person made the standing checklist {string} for pull requests', (w, name) => make(w, String(name), ['pr']))
   define('the person made the standing checklist {string} for merge requests', (w, name) => make(w, String(name), ['mr']))
   define('the person made the one-off checklist {string}', (w, name) => make(w, String(name), null))

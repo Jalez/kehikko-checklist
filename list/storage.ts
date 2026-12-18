@@ -315,7 +315,12 @@ function take(book: Book, rule: Rule, finished: readonly Finished[] | null, now:
     })
     if (!going.length) continue
     entries.set(list.id, going.map(([key]) => key))
-    for (const [key] of going) lines.push(`${list.id}|${key}`)
+    /* Each target with every tick on it: a purge takes the ticks too, so an answer given after the preview — which
+       the preview did not count — makes the plan differ and the purge refuse, rather than lose it unsaid. */
+    for (const [key, entry] of going) {
+      const ticks = Object.entries(entry.ticks ?? {}).map(([item, one]) => `${item}@${one.at}`).sort()
+      lines.push(`${list.id}|${key}|${ticks.join(',')}`)
+    }
     const bytes = shrinks(book, list.id, new Set(going.map(([key]) => key)))
     rows.push({
       id: list.id,

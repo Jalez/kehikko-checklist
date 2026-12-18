@@ -17,6 +17,15 @@ Feature: What is in front of the person
     And the page says the tracker has not said what kind "gh#41" is
 
 
+  @UC-CHECKLIST-37
+  Scenario: A GitLab task reads the list for tasks, not the one for issues
+    Given the person made the standing checklist "Issue standards" for issues
+    And the person made the standing checklist "Task standards" for tasks
+    And the tracker reads "#12" as a GitLab task
+    When the person picks "#12"
+    Then the page shows "Task standards" for "#12"
+    And the page says "#12" uses "Task standards"
+
   @UC-CHECKLIST-10
   Scenario: The item says the angle it is read from, the person's own role first
     Given the person made the standing checklist "Review standards" for pull requests
