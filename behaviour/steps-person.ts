@@ -40,7 +40,9 @@ function ran(w: ChecklistWorld, label: string, ref: string, state: 'passed' | 'f
   w.write('.kehikot/runner/runs.json', JSON.stringify({ version: 1, runs: w.runs }))
 }
 
-export const personSteps = defineSteps<ChecklistWorld>((define) => {
+type Define = Parameters<Parameters<typeof defineSteps<ChecklistWorld>>[0]>[0]
+
+function prepareProject(define: Define) {
   /* ------------------------------------------------------------ what the tracker reads, what ran, what is on disk */
 
   define('the tracker reads {string} as an issue', (w, ref) => w.track(String(ref), { kind: 'issue' }))
@@ -75,7 +77,9 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
     define('the project is a git repository', (w) => {
     mkdirSync(join(w.dir, '.git'), { recursive: true })
   })
+}
 
+function manageLists(define: Define) {
   /* ------------------------------------------------------------ the person's lists */
 
   define('the person made the standing checklist {string} for issues', (w, name) => make(w, String(name), ['issue']))
@@ -115,7 +119,9 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
     w.press('/api/checklist', { op: 'hold', id: w.listId(String(list)), epic: String(epic), section: w.spelled(String(section)) }),
   )
     define('the person adds the line {string} just for {string}', (w, text, ref) => pressed(w, { op: 'add-for', ref: String(ref), text: String(text) }))
+}
 
+function answerAndMaintain(define: Define) {
   /* ------------------------------------------------------------ answering on the page */
 
   define('the person ticks {string} on {string} for {string}', (w, line, list, ref) => tick(w, String(line), String(list), String(ref), { done: true }))
@@ -161,5 +167,10 @@ export const personSteps = defineSteps<ChecklistWorld>((define) => {
   /* ------------------------------------------------------------ a press from elsewhere */
 
   define('something other than the page asks to make the checklist {string}', (w, name) => w.press('/api/checklist', { op: 'create', name: String(name) }, null))
+}
 
+export const personSteps = defineSteps<ChecklistWorld>((define) => {
+  prepareProject(define)
+  manageLists(define)
+  answerAndMaintain(define)
 })
