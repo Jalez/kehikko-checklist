@@ -119,36 +119,7 @@ export function Importing({
           Nothing there matches “{typing.trim()}”.
         </p>
       ) : (
-        <ul
-          className={cn(
-            'border-t',
-            room.pinned && 'min-h-0 flex-1 overflow-y-auto',
-            room.snap && 'snap-y snap-proximity',
-          )}
-          data-scroller={room.pinned ? 'importable' : undefined}
-        >
-          {shown.map((list) => (
-            <li key={list.id} className={cn('border-t first:border-t-0', room.snap && 'snap-start')}>
-              <button
-                type="button"
-                disabled={busy}
-                data-importable={list.id}
-                onClick={() => onImport(list.id)}
-                className="flex w-full items-start gap-1.5 px-2 py-1.5 text-left hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-              >
-                {/* Never a Badge and never `truncate`, for the reason set out in
-                    `choose.tsx`: the name IS how somebody tells one list from
-                    another, and a nowrap box sets a min-content floor wider than
-                    this container. */}
-                <span className="min-w-0 flex-1 break-words text-[0.8rem] leading-5">{list.name}</span>
-                <span className="shrink-0 text-[0.7rem] tabular-nums text-muted-foreground">
-                  {list.items}
-                  {room.prose ? ` item${list.items === 1 ? '' : 's'}` : ''}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ImportChoices shown={shown} room={room} busy={busy} onImport={onImport} />
       )}
 
       {/* The one thing about a copy that is not obvious from pressing a name,
@@ -165,5 +136,45 @@ export function Importing({
         <p className="shrink-0 border-t px-2 py-1.5 text-[0.7rem] leading-4 text-failed">{trouble}</p>
       ) : null}
     </section>
+  )
+}
+
+function ImportChoices({ shown, room, busy, onImport }: {
+  shown: Summary[]
+  room: Room
+  busy: boolean
+  onImport: (id: string) => void
+}) {
+  return (
+    <ul
+      className={cn(
+        'border-t',
+        room.pinned && 'min-h-0 flex-1 overflow-y-auto',
+        room.snap && 'snap-y snap-proximity',
+      )}
+      data-scroller={room.pinned ? 'importable' : undefined}
+    >
+      {shown.map((list) => (
+        <li key={list.id} className={cn('border-t first:border-t-0', room.snap && 'snap-start')}>
+          <button
+            type="button"
+            disabled={busy}
+            data-importable={list.id}
+            onClick={() => onImport(list.id)}
+            className="flex w-full items-start gap-1.5 px-2 py-1.5 text-left hover:bg-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            {/* Never a Badge and never `truncate`, for the reason set out in
+                `choose.tsx`: the name IS how somebody tells one list from
+                another, and a nowrap box sets a min-content floor wider than
+                this container. */}
+            <span className="min-w-0 flex-1 break-words text-[0.8rem] leading-5">{list.name}</span>
+            <span className="shrink-0 text-[0.7rem] tabular-nums text-muted-foreground">
+              {list.items}
+              {room.prose ? ` item${list.items === 1 ? '' : 's'}` : ''}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

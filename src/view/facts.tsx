@@ -83,19 +83,7 @@ function when(instant: string): string {
 export function RefFacts({ refName, facts }: { refName: string; facts: Facts | null }) {
   if (!facts) return null
   const row = facts.rows[refName]
-  if (!row) {
-    const reason = facts.missing[refName]
-    if (!reason) return null
-    return (
-      <p
-        className={cn('px-2 pb-1.5 text-[0.65rem] leading-4', reason === 'failed' ? 'text-failed' : 'text-muted-foreground')}
-        data-facts="missing"
-        data-reason={reason}
-      >
-        {missingLine(refName, reason, facts.failed)}
-      </p>
-    )
-  }
+  if (!row) return <MissingFacts refName={refName} facts={facts} />
 
   const shown = dispositionOf(row.ref, row, facts.marks)
   const why = shown.value ? FACETS[`closed:${shown.value}`] : null
@@ -227,6 +215,20 @@ export function FactLine({
     >
       {line}
       {stale ? <span className="block text-stale">Stale: {stale}.</span> : null}
+    </p>
+  )
+}
+
+function MissingFacts({ refName, facts }: { refName: string; facts: Facts }) {
+  const reason = facts.missing[refName]
+  if (!reason) return null
+  return (
+    <p
+      className={cn('px-2 pb-1.5 text-[0.65rem] leading-4', reason === 'failed' ? 'text-failed' : 'text-muted-foreground')}
+      data-facts="missing"
+      data-reason={reason}
+    >
+      {missingLine(refName, reason, facts.failed)}
     </p>
   )
 }
