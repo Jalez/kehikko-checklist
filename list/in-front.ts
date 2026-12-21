@@ -1,5 +1,5 @@
 import { type Target, targetKey } from './targets.ts'
-import { 
+import {
   type ItemType,
   type Role,
   type PersonRole,

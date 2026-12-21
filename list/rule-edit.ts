@@ -2,7 +2,7 @@ import { moduleNamed } from './aim.ts'
 import { type Target, part, heldAs, targetKey, targetName, mintable } from './targets.ts'
 import { Book } from './book.ts'
 import { type List, type StoredRule } from './shapes.ts'
-import { 
+import {
   type Rule,
   USABLE_TYPES,
   NO_TASKS,

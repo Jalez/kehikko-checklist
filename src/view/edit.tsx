@@ -120,23 +120,8 @@ export function EditView({
   busy: boolean
   room: Room
 }) {
-  const [typing, setTyping] = useState('')
   /** Whether the target picker is showing. Held here so only one thing is. */
   const [picking, setPicking] = useState(false)
-  /** The module this list is for, as one of `modules` spells it where one of them is meant, or `''`. */
-  const forNow = held.checklist.for ? (moduleNamed(held.checklist.for, modules) ?? held.checklist.for) : ''
-
-  const add = () => {
-    const text = typing.trim()
-    if (!text) return
-    /* Cleared before the answer, and this is the one optimistic thing on the
-       page. A refused add leaves the sentence in the refusal under the box, so
-       nothing typed can be lost by clearing it, and a box that stayed full after
-       a successful add is the fastest way to file the same item twice. */
-    setTyping('')
-    onEdit({ op: 'add', id: held.checklist.id, text })
-  }
-
   return (
     <section
       /* `relative` is load-bearing and not decoration: every button on this page
@@ -197,95 +182,126 @@ export function EditView({
         room={room}
       />
 
-      {/* Whose work the list is for. Every module's unless said; said, the list
-          is in front only while that module's container is among the ones
-          picked out, or while none is. Once here, for every target, and it
-          ticks nothing. A module the list is already for stays offered when it
-          is not on this kehikko, so opening the page cannot change it. Two
-          modules of one name are told apart by their ids. */}
-      <label className="flex shrink-0 items-center gap-1 border-t px-2 py-1 text-[0.65rem] leading-4 text-muted-foreground">
-        <span>For the work of</span>
-        <select
-          data-for={held.checklist.id}
-          disabled={busy}
-          value={forNow}
-          onChange={(e) => onEdit({ op: 'for', id: held.checklist.id, module: e.target.value || null, present: modules })}
-          className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        >
-          <option value="">every module</option>
-          {moduleLabels(forNow ? [...modules, forNow] : modules).map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <div className="flex shrink-0 flex-col gap-1 border-t bg-muted/40 px-2 py-1.5">
-        <textarea
-          id="add-item"
-          aria-label="Add a line"
-          rows={2}
-          value={typing}
-          onChange={(e) => setTyping(e.target.value)}
-          onKeyDown={(e) => {
-            /* Enter files it and shift-enter is a newline, which is the pair
-               every message box on this machine already uses. */
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              add()
-            }
-          }}
-          placeholder="What is still owed?"
-          className="w-full resize-y rounded border bg-background px-1.5 py-1 text-[0.75rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" size="container" disabled={busy || !typing.trim()} onClick={add}>
-            Add
-          </Button>
-          {room.prose ? (
-            <span className="min-w-0 flex-1 text-[0.65rem] leading-4 text-muted-foreground">
-              An item belongs to the list, so it is added for every target this list is held against.
-            </span>
-          ) : null}
-        </div>
-        {trouble && !picking ? <p className="text-[0.7rem] leading-4 text-failed">{trouble}</p> : null}
-        <Keying room={room} />
-      </div>
-
-      {held.rows.length ? (
-        <ul
-          className={cn('border-t', room.pinned && 'min-h-0 flex-1 overflow-y-auto')}
-          data-scroller={room.pinned ? 'edit' : undefined}
-        >
-          {held.rows.map((row, at) => (
-            <EditRow
-              key={row.item.id}
-              list={held.checklist.id}
-              item={row.item}
-              at={at}
-              last={at === held.rows.length - 1}
-              onEdit={onEdit}
-              busy={busy}
-              room={room}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p
-          className={cn(
-            'border-t px-2 py-1.5 text-[0.7rem] leading-4 text-muted-foreground',
-            room.pinned && 'min-h-0 flex-1',
-          )}
-        >
-          Nothing on this list yet. The box above is where the first line goes.
-        </p>
-      )}
+      <ModuleChoice held={held} modules={modules} onEdit={onEdit} busy={busy} />
+      <NewLine held={held} onEdit={onEdit} busy={busy} room={room} trouble={picking ? null : trouble} />
+      <EditableLines held={held} onEdit={onEdit} busy={busy} room={room} />
 
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t bg-muted/40 px-2 py-1.5">
         <Forget id={held.checklist.id} name={held.checklist.name} busy={busy} onEdit={onEdit} />
       </div>
     </section>
+  )
+}
+
+type LineProps = Pick<Parameters<typeof EditView>[0], 'held' | 'onEdit' | 'busy' | 'room'>
+
+function ModuleChoice({ held, onEdit, busy, modules }: Omit<LineProps, 'room'> & { modules: string[] }) {
+  /** The module this list is for, as one of `modules` spells it where one of them is meant, or `''`. */
+  const forNow = held.checklist.for ? (moduleNamed(held.checklist.for, modules) ?? held.checklist.for) : ''
+  /* Whose work the list is for. Every module's unless said; said, the list
+      is in front only while that module's container is among the ones
+      picked out, or while none is. Once here, for every target, and it
+      ticks nothing. A module the list is already for stays offered when it
+      is not on this kehikko, so opening the page cannot change it. Two
+      modules of one name are told apart by their ids. */
+  return (
+    <label className="flex shrink-0 items-center gap-1 border-t px-2 py-1 text-[0.65rem] leading-4 text-muted-foreground">
+      <span>For the work of</span>
+      <select
+        data-for={held.checklist.id}
+        disabled={busy}
+        value={forNow}
+        onChange={(e) => onEdit({ op: 'for', id: held.checklist.id, module: e.target.value || null, present: modules })}
+        className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      >
+        <option value="">every module</option>
+        {moduleLabels(forNow ? [...modules, forNow] : modules).map(({ id, label }) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function NewLine({ held, onEdit, busy, room, trouble }: LineProps & { trouble: string | null }) {
+  const [typing, setTyping] = useState('')
+
+  const add = () => {
+    const text = typing.trim()
+    if (!text) return
+    /* Cleared before the answer, and this is the one optimistic thing on the
+       page. A refused add leaves the sentence in the refusal under the box, so
+       nothing typed can be lost by clearing it, and a box that stayed full after
+       a successful add is the fastest way to file the same item twice. */
+    setTyping('')
+    onEdit({ op: 'add', id: held.checklist.id, text })
+  }
+
+  return (
+    <div className="flex shrink-0 flex-col gap-1 border-t bg-muted/40 px-2 py-1.5">
+      <textarea
+        id="add-item"
+        aria-label="Add a line"
+        rows={2}
+        value={typing}
+        onChange={(e) => setTyping(e.target.value)}
+        onKeyDown={(e) => {
+          /* Enter files it and shift-enter is a newline, which is the pair
+             every message box on this machine already uses. */
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            add()
+          }
+        }}
+        placeholder="What is still owed?"
+        className="w-full resize-y rounded border bg-background px-1.5 py-1 text-[0.75rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button type="button" size="container" disabled={busy || !typing.trim()} onClick={add}>
+          Add
+        </Button>
+        {room.prose ? (
+          <span className="min-w-0 flex-1 text-[0.65rem] leading-4 text-muted-foreground">
+            An item belongs to the list, so it is added for every target this list is held against.
+          </span>
+        ) : null}
+      </div>
+      {trouble ? <p className="text-[0.7rem] leading-4 text-failed">{trouble}</p> : null}
+      <Keying room={room} />
+    </div>
+  )
+}
+
+function EditableLines({ held, onEdit, busy, room }: LineProps) {
+  return held.rows.length ? (
+    <ul
+      className={cn('border-t', room.pinned && 'min-h-0 flex-1 overflow-y-auto')}
+      data-scroller={room.pinned ? 'edit' : undefined}
+    >
+      {held.rows.map((row, at) => (
+        <EditRow
+          key={row.item.id}
+          list={held.checklist.id}
+          item={row.item}
+          at={at}
+          last={at === held.rows.length - 1}
+          onEdit={onEdit}
+          busy={busy}
+          room={room}
+        />
+      ))}
+    </ul>
+  ) : (
+    <p
+      className={cn(
+        'border-t px-2 py-1.5 text-[0.7rem] leading-4 text-muted-foreground',
+        room.pinned && 'min-h-0 flex-1',
+      )}
+    >
+      Nothing on this list yet. The box above is where the first line goes.
+    </p>
   )
 }
 

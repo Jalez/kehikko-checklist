@@ -1,7 +1,7 @@
 import { checklists, inFront, type ItemInFront, targetsOf, held, holds } from '../list/checklists.ts'
 import { STARTERS } from '../list/starters.ts'
 import { elsewhere } from './tools.ts'
-import { 
+import {
   standingOf,
   STANDING_WORD,
   type Angle,

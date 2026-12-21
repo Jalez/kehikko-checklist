@@ -43,7 +43,6 @@ export function EditRow({
   busy: boolean
   room: Room
 }) {
-  const [arming, setArming] = useState(false)
   const [typing, setTyping] = useState<string | null>(null)
 
   const reword = () => {
@@ -53,7 +52,78 @@ export function EditRow({
     onEdit({ op: 'reword', id: list, item: item.id, text })
   }
 
-  const controls = (
+  return (
+    <li data-item={item.id} className="border-t px-2 py-1.5 first:border-t-0">
+      <div className={cn('flex gap-1.5', room.controls === 'beside' ? 'items-start' : 'flex-col')}>
+        {typing === null ? (
+          <button
+            type="button"
+            disabled={busy}
+            data-reword={item.id}
+            title="Press to reword this line"
+            onClick={() => setTyping(item.text)}
+            className="min-w-0 flex-1 break-words rounded text-left text-[0.8rem] leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          >
+            {item.text}
+          </button>
+        ) : (
+          <textarea
+            aria-label="Reword this line"
+            autoFocus
+            rows={3}
+            value={typing}
+            onChange={(e) => setTyping(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setTyping(null)
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                reword()
+              }
+            }}
+            onBlur={reword}
+            className="min-w-0 flex-1 resize-y rounded border bg-background px-1.5 py-1 text-[0.75rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
+        <RowControls list={list} item={item} at={at} last={last} onEdit={onEdit} busy={busy} />
+      </div>
+
+      {/* Which tracker fact is this line's evidence, where the list is held
+          against an issue or a change. Said once here, for every target; the
+          reading page shows the fact beside the line and keeps what it said
+          on a tick. Choosing one ticks nothing. */}
+      <label className="mt-1 flex items-center gap-1 text-[0.65rem] leading-4 text-muted-foreground">
+        <span>Tracker evidence</span>
+        <select
+          data-cite={item.id}
+          disabled={busy}
+          value={item.fact ?? ''}
+          onChange={(e) =>
+            onEdit({ op: 'cite', id: list, item: item.id, fact: e.target.value ? (e.target.value as Fact) : null })
+          }
+          className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        >
+          <option value="">none</option>
+          {FACTS.map((fact) => (
+            <option key={fact} value={fact}>
+              {FACT_NAMES[fact]}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {arming ? (
+        <p className="mt-1 text-[0.7rem] leading-4 text-pending">
+          Press × again to take this off the list for good, along with every tick on it against every target. Ticking
+          is what you want if it is done; this is for a line that turned out not to be owed.
+        </p>
+      ) : null}
+    </li>
+  )
+}
+
+function RowControls({ list, item, at, last, onEdit, busy }: Omit<Parameters<typeof EditRow>[0], 'room'>) {
+  const [arming, setArming] = useState(false)
+  return (
     <span className="flex shrink-0 items-center gap-0.5">
       <Button
         type="button"
@@ -101,73 +171,5 @@ export function EditRow({
         <span className="sr-only">{arming ? 'Press again to remove' : 'Remove'}</span>
       </Button>
     </span>
-  )
-
-  return (
-    <li data-item={item.id} className="border-t px-2 py-1.5 first:border-t-0">
-      <div className={cn('flex gap-1.5', room.controls === 'beside' ? 'items-start' : 'flex-col')}>
-        {typing === null ? (
-          <button
-            type="button"
-            disabled={busy}
-            data-reword={item.id}
-            title="Press to reword this line"
-            onClick={() => setTyping(item.text)}
-            className="min-w-0 flex-1 break-words rounded text-left text-[0.8rem] leading-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-          >
-            {item.text}
-          </button>
-        ) : (
-          <textarea
-            aria-label="Reword this line"
-            autoFocus
-            rows={3}
-            value={typing}
-            onChange={(e) => setTyping(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setTyping(null)
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                reword()
-              }
-            }}
-            onBlur={reword}
-            className="min-w-0 flex-1 resize-y rounded border bg-background px-1.5 py-1 text-[0.75rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        )}
-        {controls}
-      </div>
-
-      {/* Which tracker fact is this line's evidence, where the list is held
-          against an issue or a change. Said once here, for every target; the
-          reading page shows the fact beside the line and keeps what it said
-          on a tick. Choosing one ticks nothing. */}
-      <label className="mt-1 flex items-center gap-1 text-[0.65rem] leading-4 text-muted-foreground">
-        <span>Tracker evidence</span>
-        <select
-          data-cite={item.id}
-          disabled={busy}
-          value={item.fact ?? ''}
-          onChange={(e) =>
-            onEdit({ op: 'cite', id: list, item: item.id, fact: e.target.value ? (e.target.value as Fact) : null })
-          }
-          className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        >
-          <option value="">none</option>
-          {FACTS.map((fact) => (
-            <option key={fact} value={fact}>
-              {FACT_NAMES[fact]}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {arming ? (
-        <p className="mt-1 text-[0.7rem] leading-4 text-pending">
-          Press × again to take this off the list for good, along with every tick on it against every target. Ticking
-          is what you want if it is done; this is for a line that turned out not to be owed.
-        </p>
-      ) : null}
-    </li>
   )
 }
