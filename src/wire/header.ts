@@ -133,6 +133,11 @@ export function headerFor(view: HeaderView, angle: Angle = 'auto', more: HeaderM
       agents: false,
     })
   }
+  return items.concat(creationItems(more))
+}
+
+function creationItems(more: HeaderMore): HeaderItemInput[] {
+  const items: HeaderItemInput[] = []
   items.push({ kind: 'run', id: MAKE.NEW, label: 'New checklist', group: 'Create', disabled: more.busy ? 'Working on something else.' : null })
   for (const starter of more.starters ?? []) {
     items.push({
