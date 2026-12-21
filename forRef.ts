@@ -12,7 +12,8 @@ import {
 
 import { noChoiceLine } from './list/choices.ts'
 import { change, inFront } from './list/checklists.ts'
-import { FOR_REF_ANSWER_PATH } from './list/for-ref-paths.ts'
+import { evaluateObjective } from './objective.ts'
+import { EVALUATE_PATH, FOR_REF_ANSWER_PATH } from './list/for-ref-paths.ts'
 import { stateOf } from './list/shapes.ts'
 import { NOTHING_READ, type ItemType } from './list/standing.ts'
 import { MAX_TARGET_PART, part } from './list/targets.ts'
@@ -148,9 +149,14 @@ const json = (answer: Reply): Response =>
  */
 export function forRefBefore(vouch: Vouch = VOUCH): Before {
   return async (request, { asker, url }) => {
-    if (url.pathname !== FOR_REF_ANSWER_PATH) return undefined
+    const evaluate = url.pathname === EVALUATE_PATH
+    if (!evaluate && url.pathname !== FOR_REF_ANSWER_PATH) return undefined
     if (asker !== 'program') return json(bad('This route answers another module’s server on this computer, and nothing in a browser.', 403))
     if (request.method.toUpperCase() !== 'POST') return json(bad('This route takes POST.', 405))
+    if (evaluate) {
+      const read = await readJsonRequest(request)
+      return json(read.ok ? await evaluateObjective(read.body) : bad(read.error, read.status))
+    }
     const who = await vouch(request.headers)
     if (!who.ok) return json(bad(`Nothing was changed: the sender did not prove which module it is. ${who.why}`, 403))
     const read = await readJsonRequest(request)

@@ -1,3 +1,4 @@
+import { objectiveSteps } from './steps-objective.tsx'
 import { contextSteps } from './steps-context.tsx'
 import { describe, test } from 'bun:test'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -27,7 +28,7 @@ const uncovered = Object.keys(JSON.parse(readFileSync(join(import.meta.dir, 'unc
 
 runFeatures({
   features,
-  steps: [...contextSteps, ...personSteps, ...pageSteps, ...agentSteps, ...moduleSteps],
+  steps: [...objectiveSteps, ...contextSteps, ...personSteps, ...pageSteps, ...agentSteps, ...moduleSteps],
   world: async () => new ChecklistWorld(),
   runner: { describe, test },
   useCases: { known, uncovered },

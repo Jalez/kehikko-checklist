@@ -83,6 +83,7 @@ export const evidenceSchema = z.object({
   said: z.string().max(MAX_SAID),
   print: z.string().max(MAX_PRINT),
   sha: z.string().max(MAX_PRINT).nullable().default(null),
+  baseSha: z.string().max(MAX_PRINT).optional(),
   read: z.string().max(MAX_PRINT),
 })
 export type Evidence = z.infer<typeof evidenceSchema>
@@ -107,7 +108,9 @@ export function short(sha: string): string {
  * for those, the same as a tracker that does not keep them.
  */
 export function factOf(row: TrackerRow, fact: Fact): Reading | null {
-  const sha = row.detail?.headSha ?? null
+  // Detail can outlive a summary refresh. Never attribute old files or approvals to a new head.
+  if ((fact === 'files' || fact === 'approvals') && row.headSha && row.detail?.headSha !== row.headSha) return null
+  const sha = row.headSha ?? row.detail?.headSha ?? null
   const at = (words: string): Reading => {
     const said = (sha && AT_A_COMMIT.has(fact) ? `${words} at ${short(sha)}` : words).slice(0, MAX_SAID)
     return { said, print: said.slice(0, MAX_PRINT), sha }
@@ -157,7 +160,8 @@ export function factOf(row: TrackerRow, fact: Fact): Reading | null {
 export function evidenceOf(row: TrackerRow, fact: Fact): Evidence | null {
   const now = factOf(row, fact)
   if (!now) return null
-  return { fact, said: now.said, print: now.print, sha: now.sha, read: row.detail?.readAt ?? row.readAt }
+  const target = fact === 'pipeline' && row.baseSha ? { baseSha: row.baseSha } : {}
+  return { fact, ...target, said: now.said, print: now.print, sha: now.sha, read: row.detail?.readAt ?? row.readAt }
 }
 
 /**
@@ -175,6 +179,9 @@ export function staleness(kept: Evidence, row: TrackerRow): string | null {
   if (!now) return null
   if (AT_A_COMMIT.has(kept.fact) && kept.sha && now.sha && kept.sha !== now.sha) {
     return `new commits since it was ticked (${short(kept.sha)} → ${short(now.sha)}); now ${now.said}`
+  }
+  if (kept.fact === 'pipeline' && kept.baseSha && row.baseSha && kept.baseSha !== row.baseSha) {
+    return `target changed since it was ticked (${short(kept.baseSha)} → ${short(row.baseSha)})`
   }
   if (now.print !== kept.print) {
     return kept.fact === 'description' ? 'the description has changed since it was ticked' : `now ${now.said}`

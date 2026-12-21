@@ -73,6 +73,7 @@ export { RunItems } from './run-items.tsx'
  */
 export function HereView({
   here,
+  objective,
   items = [],
   focusAside = [],
   why = null,
@@ -99,6 +100,7 @@ export function HereView({
   here: Here | null
   /** The items picked, a section each, in order: each ref, then the paper. */
   items?: ItemInFront[]
+  objective?: React.ReactNode
   /** The items (`ref:…`, `paper:…`) whose every list the parts focus put aside. */
   focusAside?: string[]
   /** Why the page is empty when the picks emptied it, or null when they did not. See `whyEmpty` in `list/aim.ts`. */
@@ -262,6 +264,7 @@ export function HereView({
         </div>
       ) : null}
 
+      {!sections.length && objective}
       {sections.length ? (
         <div
           /* `before:` is a snap area of no height at the very start, so the
@@ -282,6 +285,7 @@ export function HereView({
             anchor.current = mark()
           }}
         >
+          {objective}
           {sections.map((section) => (
             <ItemSection
               key={section.key}

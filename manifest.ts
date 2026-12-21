@@ -1,5 +1,5 @@
 import { CHECKLIST_HOLDER, MANIFEST_KIND, MODULE_FOLDERS, PROTOCOL, manifestSchema, type Manifest } from 'kehikot-module-protocol'
-import { FOR_REF_ANSWER_PATH, FOR_REF_PATH } from './list/for-ref-paths.ts'
+import { EVALUATE_PATH, FOR_REF_ANSWER_PATH, FOR_REF_PATH } from './list/for-ref-paths.ts'
 import pkg from './package.json'
 /* This module's introduction (protocol 2.57.0): slides the host shows in its introduction dialog. Also
    read as a file from the repository, so a person can watch it before the module runs or is installed. */
@@ -25,6 +25,7 @@ export const HELP = {
         'Each type — merge requests, pull requests, issues, tasks, papers — uses ONE standing checklist, so every item of that type gets the same one.',
         'Choose it in the header’s Checklist menu: "Checklist for merge requests". It is kept for the project; turn on "Choices for this kehikko only" to choose differently on this kehikko.',
         'No choice for a type: its items show no standard and offer the starter for it. Nothing is chosen by itself.',
+        'For your open changes, Keep satisfied asks the host to maintain the selected standards in this space and its descendants. Pause, resume or stop beside the checklist. Your answers stay yours.',
         'Making or adopting a checklist for a type with no choice yet makes it that type’s choice.',
         'Where several standing checklists applied to one type before, the most recently used was kept; the others are listed under Manage checklists as unassigned standards.',
       ],
@@ -467,7 +468,7 @@ export const MANIFEST: Manifest = manifestSchema.parse({
      the words of the work queue the host names (workQueue.ts), and not at all without one. */
   declares: {
     protocol: `>=${PROTOCOL} <${PROTOCOL + 1}`,
-    uses: ['events:emit', 'filters:set', 'projects:pick', 'state:keep', 'trackers:read', 'address:open', 'services:read'],
+    uses: ['events:emit', 'filters:set', 'projects:pick', 'state:keep', 'trackers:read', 'address:open', 'services:read', 'objectives:person'],
     storage: true,
     prompt: false,
   },
@@ -481,7 +482,7 @@ export const MANIFEST: Manifest = manifestSchema.parse({
       /* 2.85.0: `checklists` also takes `format: 'json'` and answers the protocol's JSON shapes. */
       formats: ['json'],
       /* 2.190.0: the standing checklist for one ref, and the person's answer pressed in another module's page (forRef.ts). */
-      forRef: { read: FOR_REF_PATH, answer: FOR_REF_ANSWER_PATH },
+      forRef: { read: FOR_REF_PATH, answer: FOR_REF_ANSWER_PATH, evaluate: EVALUATE_PATH },
     },
     /* 2.85.0: the one folder this module keeps under `.kehikot/`, and is the only writer of. */
     [MODULE_FOLDERS]: {

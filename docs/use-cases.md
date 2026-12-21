@@ -64,3 +64,8 @@ scenario walks the use case, not that every word of the line is tested.
 - **UC-CHECKLIST-34** A store written by an older release (one file, the paper store, the old `data/` folder) is moved to the current layout once, with nothing lost.
 - **UC-CHECKLIST-35** Another module's page shows the standing checklist for one ref and takes my answers there; the record says where I pressed, and only a module's server that proves who it is may send them.
 - **UC-CHECKLIST-36** An agent's answers reach my page as they happen, without the page asking on a clock.
+
+## Keeping a checklist satisfied
+
+- **UC-CHECKLIST-39** I can ask the host to maintain my open changes in this space and its descendants. I see the last check and the selected change’s status, and can pause, resume or stop.
+- **UC-CHECKLIST-40** Maintenance reads my selected standard and existing answers. Missing evidence stays unknown, and only I can revise my judgments.
