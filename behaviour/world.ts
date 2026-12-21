@@ -1,3 +1,4 @@
+import { findWorkQueueWith } from '../workQueue.ts'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
@@ -39,6 +40,7 @@ export interface Here {
 }
 
 export class ChecklistWorld implements GherkinWorld {
+  front?: import('../list/aim.ts').InFront
   readonly dir: string
   /** A folder beside the project that no project holds: what a path out of the project reaches. */
   readonly outside: string
@@ -261,6 +263,7 @@ export class ChecklistWorld implements GherkinWorld {
   }
 
   async end(): Promise<void> {
+    await findWorkQueueWith(null)
     ASK.options = this.kept
     await this.host.close()
     rmSync(this.dir, { recursive: true, force: true })
