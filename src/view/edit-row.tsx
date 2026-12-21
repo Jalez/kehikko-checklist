@@ -43,6 +43,7 @@ export function EditRow({
   busy: boolean
   room: Room
 }) {
+  const [arming, setArming] = useState(false)
   const [typing, setTyping] = useState<string | null>(null)
 
   const reword = () => {
@@ -84,32 +85,23 @@ export function EditRow({
             className="min-w-0 flex-1 resize-y rounded border bg-background px-1.5 py-1 text-[0.75rem] leading-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         )}
-        <RowControls list={list} item={item} at={at} last={last} onEdit={onEdit} busy={busy} />
+        <RowControls
+          list={list}
+          item={item}
+          at={at}
+          last={last}
+          onEdit={onEdit}
+          busy={busy}
+          arming={arming}
+          setArming={setArming}
+        />
       </div>
 
       {/* Which tracker fact is this line's evidence, where the list is held
           against an issue or a change. Said once here, for every target; the
           reading page shows the fact beside the line and keeps what it said
           on a tick. Choosing one ticks nothing. */}
-      <label className="mt-1 flex items-center gap-1 text-[0.65rem] leading-4 text-muted-foreground">
-        <span>Tracker evidence</span>
-        <select
-          data-cite={item.id}
-          disabled={busy}
-          value={item.fact ?? ''}
-          onChange={(e) =>
-            onEdit({ op: 'cite', id: list, item: item.id, fact: e.target.value ? (e.target.value as Fact) : null })
-          }
-          className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-        >
-          <option value="">none</option>
-          {FACTS.map((fact) => (
-            <option key={fact} value={fact}>
-              {FACT_NAMES[fact]}
-            </option>
-          ))}
-        </select>
-      </label>
+      <EvidenceChoice list={list} item={item} busy={busy} onEdit={onEdit} />
 
       {arming ? (
         <p className="mt-1 text-[0.7rem] leading-4 text-pending">
@@ -121,8 +113,12 @@ export function EditRow({
   )
 }
 
-function RowControls({ list, item, at, last, onEdit, busy }: Omit<Parameters<typeof EditRow>[0], 'room'>) {
-  const [arming, setArming] = useState(false)
+type ControlProps = Omit<Parameters<typeof EditRow>[0], 'room'> & {
+  arming: boolean
+  setArming: (armed: boolean) => void
+}
+
+function RowControls({ list, item, at, last, onEdit, busy, arming, setArming }: ControlProps) {
   return (
     <span className="flex shrink-0 items-center gap-0.5">
       <Button
@@ -171,5 +167,29 @@ function RowControls({ list, item, at, last, onEdit, busy }: Omit<Parameters<typ
         <span className="sr-only">{arming ? 'Press again to remove' : 'Remove'}</span>
       </Button>
     </span>
+  )
+}
+
+function EvidenceChoice({ list, item, busy, onEdit }: Pick<ControlProps, 'list' | 'item' | 'busy' | 'onEdit'>) {
+  return (
+    <label className="mt-1 flex items-center gap-1 text-[0.65rem] leading-4 text-muted-foreground">
+      <span>Tracker evidence</span>
+      <select
+        data-cite={item.id}
+        disabled={busy}
+        value={item.fact ?? ''}
+        onChange={(e) =>
+          onEdit({ op: 'cite', id: list, item: item.id, fact: e.target.value ? (e.target.value as Fact) : null })
+        }
+        className="min-w-0 rounded border bg-background px-1 py-px text-[0.65rem] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      >
+        <option value="">none</option>
+        {FACTS.map((fact) => (
+          <option key={fact} value={fact}>
+            {FACT_NAMES[fact]}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
