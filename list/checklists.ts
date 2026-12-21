@@ -900,107 +900,124 @@ export function inFront(
       : []),
   ]
   const undecided = new Map<string, UndecidedRef>()
-  const got = reading(projectPath, [] as Held[], (book) => {
-    undecided.clear()
-    const other = new Map<string, Set<PersonRole>>()
-    /* Which rules put a list in front of an item, by `<list>|<key>`, for the row's label. */
-    const through = new Map<string, { rules: Target[]; roles: Role[] }>()
-    const ladders = input.ladders.length ? input.ladders : ['']
-    /*
-     * The keys anything in front could be held under: each reference, each
-     * rung of each ladder, each container. A list is asked about these and
-     * nothing else, so a context opens one bucket per group in front — and
-     * `showing` and its siblings, which are pure and ask `includes`, are
-     * handed only the keys among these that the list does hold. The answer is
-     * the one they would have given the list's whole set of keys.
-     */
-    const asked = new Set<string>([
-      ...input.selection.map((ref) => targetKey({ kind: 'ref', ref })),
-      ...ladders.flatMap((ladder) => rungsFrom(ladder).map((rung) => targetKey(rungTarget(rung)))),
-      ...(input.following ? followingKeys(input.following) : []),
-    ])
-    const choices = effective(book.choices ?? {}, input.choices)
-    const chosenRef = new Map(input.selection.map((ref) => [ref, chosenForAny(choices, possibleTypes(ref, read), book.lists)] as const))
-    const chosenPaper = input.paper ? chosenFor(choices, 'paper', book.lists) : null
-    const whose = (id: string, type: ItemType): 'project' | 'kehikko' => (input.choices?.[type] === id ? 'kehikko' : 'project')
-    for (const item of items) {
-      if (item.target.kind === 'paper') {
-        const list = chosenPaper ? book.lists[chosenPaper] : undefined
-        item.chosen = list ? { id: list.id, name: list.name, by: whose(list.id, 'paper') } : null
-      } else if (item.target.kind === 'ref') {
-        const got = chosenRef.get(item.target.ref)
-        const list = got?.answer === 'one' ? book.lists[got.id] : undefined
-        item.chosen = list && got?.answer === 'one' ? { id: list.id, name: list.name, by: whose(list.id, got.type) } : null
-      }
-    }
-    const lists = Object.values(book.lists)
-      .filter((list) => list.holds > 0 || Object.values(choices).includes(list.id))
-      .map((list) => {
-        const targets = list.holds > 0 ? [...asked].filter((key) => book.holds(list.id, key)) : []
-        if (input.whole && list.holds > 0) {
-          for (const [key, entry] of book.group(list.id, `paper:${input.whole}`)) {
-            if (entry.since !== undefined && !targets.includes(key)) targets.push(key)
-          }
-        }
-        /*
-         * The ONE standing checklist each item's type uses (`list/choices.ts`) is in front of it, as
-         * that item: the same key and so the same ticks a hold by hand would have. Not the rules, and
-         * not the angle: two standards for merge requests is one chosen and one unassigned. An item
-         * whose type the tracker has not said, and whose possible types use different lists, is said,
-         * never guessed.
-         */
-        for (const ref of input.selection) {
-          const key = targetKey({ kind: 'ref', ref })
-          const got = chosenRef.get(ref)
-          if (!got) continue
-          if (got.answer === 'one' && got.id === list.id) {
-            if (targets.includes(key)) continue
-            targets.push(key)
-            through.set(`${list.id}|${key}`, { rules: [ruleTarget({ types: [got.type], roles: ['any'], epic: null })], roles: ['any'] })
-          } else if (got.answer === 'unknown' && got.ids.includes(list.id)) {
-            const row = undecided.get(ref) ?? { ref, why: 'kind' as const, lists: [] }
-            if (!row.lists.includes(list.name)) row.lists.push(list.name)
-            undecided.set(ref, row)
-          }
-        }
-        /* And the paper, when one is picked: the checklist papers use. */
-        if (input.paper && chosenPaper === list.id) {
-          const key = targetKey({ kind: 'paper', epic: input.paper, section: null })
-          if (!targets.includes(key)) {
-            targets.push(key)
-            through.set(`${list.id}|${key}`, { rules: [ruleTarget({ types: ['paper'], roles: ['any'], epic: null })], roles: ['any'] })
-          }
-        }
-        return { id: list.id, name: list.name, targets }
-      })
-      .filter((list) => list.targets.length > 0)
-      .sort((a, b) => a.name.localeCompare(b.name))
-    for (const item of items) {
-      const roles = other.get(targetKey(item.target))
-      if (roles) item.elsewhere = (['assignee', 'reviewer', 'author'] as PersonRole[]).filter((role) => roles.has(role))
-    }
-    const seen = new Set<string>()
-    const found = [
-      ...(input.whole
-        ? everywhere({ epic: input.whole, selection: input.selection, lists })
-        : ladders.flatMap((ladder, index) => showing({ ladder, selection: index === 0 ? input.selection : [], lists }))),
-      ...(input.following ? following({ ...input.following, lists }) : []),
-    ]
-    return found
-      .filter((one) => {
-        const key = `${one.id}|${targetKey(one.target)}`
-        if (seen.has(key)) return false
-        seen.add(key)
-        return true
-      })
-      .flatMap((one) => {
-        const list = book.lists[one.id]
-        if (!list) return []
-        const by = through.get(`${one.id}|${targetKey(one.target)}`)
-        return [by ? { ...heldOf(book, list, one.target), through: by.rules, as: by.roles } : heldOf(book, list, one.target)]
-      })
-  })
+  const got = reading(projectPath, [] as Held[], (book) => visibleInstances(book, input, read, items, undecided))
   return { instances: got.value, items, undecided: [...undecided.values()], trouble: got.trouble, nowhere: got.nowhere }
+}
+
+function visibleInstances(
+  book: Book,
+  input: Parameters<typeof inFront>[0],
+  read: RefsRead,
+  items: ItemInFront[],
+  undecided: Map<string, UndecidedRef>,
+): Held[] {
+  undecided.clear()
+  /* Which rules put a list in front of an item, by `<list>|<key>`, for the row's label. */
+  const through = new Map<string, { rules: Target[]; roles: Role[] }>()
+  const ladders = input.ladders.length ? input.ladders : ['']
+  /*
+   * The keys anything in front could be held under: each reference, each
+   * rung of each ladder, each container. A list is asked about these and
+   * nothing else, so a context opens one bucket per group in front — and
+   * `showing` and its siblings, which are pure and ask `includes`, are
+   * handed only the keys among these that the list does hold. The answer is
+   * the one they would have given the list's whole set of keys.
+   */
+  const asked = new Set<string>([
+    ...input.selection.map((ref) => targetKey({ kind: 'ref', ref })),
+    ...ladders.flatMap((ladder) => rungsFrom(ladder).map((rung) => targetKey(rungTarget(rung)))),
+    ...(input.following ? followingKeys(input.following) : []),
+  ])
+  const choices = effective(book.choices ?? {}, input.choices)
+  const chosenRef = new Map(input.selection.map((ref) => [ref, chosenForAny(choices, possibleTypes(ref, read), book.lists)] as const))
+  const chosenPaper = input.paper ? chosenFor(choices, 'paper', book.lists) : null
+  const whose = (id: string, type: ItemType): 'project' | 'kehikko' => (input.choices?.[type] === id ? 'kehikko' : 'project')
+  for (const item of items) {
+    if (item.target.kind === 'paper') {
+      const list = chosenPaper ? book.lists[chosenPaper] : undefined
+      item.chosen = list ? { id: list.id, name: list.name, by: whose(list.id, 'paper') } : null
+    } else if (item.target.kind === 'ref') {
+      const got = chosenRef.get(item.target.ref)
+      const list = got?.answer === 'one' ? book.lists[got.id] : undefined
+      item.chosen = list && got?.answer === 'one' ? { id: list.id, name: list.name, by: whose(list.id, got.type) } : null
+    }
+  }
+  const context = { book, input, asked, chosenRef, chosenPaper, through, undecided }
+  const lists = Object.values(book.lists)
+    .filter((list) => list.holds > 0 || Object.values(choices).includes(list.id))
+    .map((list) => targetsFor(list, context))
+    .filter((list) => list.targets.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const seen = new Set<string>()
+  const found = [
+    ...(input.whole
+      ? everywhere({ epic: input.whole, selection: input.selection, lists })
+      : ladders.flatMap((ladder, index) => showing({ ladder, selection: index === 0 ? input.selection : [], lists }))),
+    ...(input.following ? following({ ...input.following, lists }) : []),
+  ]
+  return found
+    .filter((one) => {
+      const key = `${one.id}|${targetKey(one.target)}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .flatMap((one) => {
+      const list = book.lists[one.id]
+      if (!list) return []
+      const by = through.get(`${one.id}|${targetKey(one.target)}`)
+      return [by ? { ...heldOf(book, list, one.target), through: by.rules, as: by.roles } : heldOf(book, list, one.target)]
+    })
+}
+
+interface TargetContext {
+  book: Book
+  input: Parameters<typeof inFront>[0]
+  asked: Set<string>
+  chosenRef: Map<string, ReturnType<typeof chosenForAny>>
+  chosenPaper: string | null
+  through: Map<string, { rules: Target[]; roles: Role[] }>
+  undecided: Map<string, UndecidedRef>
+}
+
+function targetsFor(list: List, context: TargetContext) {
+  const { book, input, asked, chosenRef, chosenPaper, through, undecided } = context
+  const targets = list.holds > 0 ? [...asked].filter((key) => book.holds(list.id, key)) : []
+  if (input.whole && list.holds > 0) {
+    for (const [key, entry] of book.group(list.id, `paper:${input.whole}`)) {
+      if (entry.since !== undefined && !targets.includes(key)) targets.push(key)
+    }
+  }
+  /*
+   * The ONE standing checklist each item's type uses (`list/choices.ts`) is in front of it, as
+   * that item: the same key and so the same ticks a hold by hand would have. Not the rules, and
+   * not the angle: two standards for merge requests is one chosen and one unassigned. An item
+   * whose type the tracker has not said, and whose possible types use different lists, is said,
+   * never guessed.
+   */
+  for (const ref of input.selection) {
+    const key = targetKey({ kind: 'ref', ref })
+    const got = chosenRef.get(ref)
+    if (!got) continue
+    if (got.answer === 'one' && got.id === list.id) {
+      if (targets.includes(key)) continue
+      targets.push(key)
+      through.set(`${list.id}|${key}`, { rules: [ruleTarget({ types: [got.type], roles: ['any'], epic: null })], roles: ['any'] })
+    } else if (got.answer === 'unknown' && got.ids.includes(list.id)) {
+      const row = undecided.get(ref) ?? { ref, why: 'kind' as const, lists: [] }
+      if (!row.lists.includes(list.name)) row.lists.push(list.name)
+      undecided.set(ref, row)
+    }
+  }
+  /* And the paper, when one is picked: the checklist papers use. */
+  if (input.paper && chosenPaper === list.id) {
+    const key = targetKey({ kind: 'paper', epic: input.paper, section: null })
+    if (!targets.includes(key)) {
+      targets.push(key)
+      through.set(`${list.id}|${key}`, { rules: [ruleTarget({ types: ['paper'], roles: ['any'], epic: null })], roles: ['any'] })
+    }
+  }
+  return { id: list.id, name: list.name, targets }
 }
 
 /* ------------------------------------------------------------------ *
