@@ -43,6 +43,7 @@ import { factsOf } from '@/view/facts.tsx'
 import { OpenAddressContext } from '@/view/out-link.tsx'
 import { AllView } from '@/view/all.tsx'
 import { EditView } from '@/view/edit.tsx'
+import { Objective } from '@/view/objective.tsx'
 import { concernsOf, HereView } from '@/view/here.tsx'
 import { Importing } from '@/view/importing.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -256,6 +257,7 @@ export function App() {
     drawsFooter,
     openAddress,
     kehikkoChoices,
+    objectiveRequest,
     keepChoices,
   } = useKehikot(ID, onGoto, bump, onPress)
 
@@ -1144,6 +1146,10 @@ export function App() {
     <HereView
       here={drawn.current.here}
       items={drawn.current.items}
+      objective={objectiveRequest && settled && (
+        <Objective key={JSON.stringify([projectPath, space, kehikko?.key])} request={objectiveRequest}
+          item={drawn.current.items[0]} choices={kehikkoChosen} trackerAt={trackerAt} />
+      )}
       focusAside={drawn.current.aside}
       why={drawn.current.why}
       aside={drawn.current.putAside}

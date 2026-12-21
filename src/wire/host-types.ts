@@ -22,6 +22,7 @@ export interface Kehikko {
 }
 
 export interface Kehikot {
+  objectiveRequest: Host['request'] | null
   /** Hands a web address to the canvas (`address.open`, protocol 2.16.0); null when the host does not answer it. */
   openAddress: OpenAddress | null
   where: Where
