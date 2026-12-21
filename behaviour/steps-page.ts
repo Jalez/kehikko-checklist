@@ -51,7 +51,9 @@ function outlined(w: ChecklistWorld): string[] | null {
   return outline ? outline.files.map((one) => one.name) : null
 }
 
-export const pageSteps = defineSteps<ChecklistWorld>((define) => {
+type Define = Parameters<Parameters<typeof defineSteps<ChecklistWorld>>[0]>[0]
+
+function navigate(define: Define) {
   /* ------------------------------------------------------------ looking */
 
   define('the person picks {string}', async (w, ref) => {
@@ -75,7 +77,9 @@ export const pageSteps = defineSteps<ChecklistWorld>((define) => {
     w.following = { space: [String(space)], modules: [String(module)] }
     await w.look()
   })
+}
 
+function inspectLists(define: Define) {
   /* ------------------------------------------------------------ what it shows */
 
   define('the page shows {string} for {string}', (w, list, ref) =>
@@ -126,7 +130,9 @@ export const pageSteps = defineSteps<ChecklistWorld>((define) => {
     const items = await runItems(w, String(ref))
     same(items.map((one) => `${runItemText(one.label, one.kind)}: ${RUN_STATE_WORDS[one.state]}`).join(', '), said, `the automatic items for ${ref}`)
   })
+}
 
+function inspectResponses(define: Define) {
   /* ------------------------------------------------------------ what a press answered */
 
   define('the person is told {string}', (w, said) => {
@@ -184,4 +190,10 @@ export const pageSteps = defineSteps<ChecklistWorld>((define) => {
     const news = (body.announcements as { tool: string; refs: string[] }[] | undefined) ?? []
     if (!news.some((one) => one.tool === 'check_item' && one.refs.includes(String(ref)))) throw new Error(`the page heard ${JSON.stringify(news)}`)
   })
+}
+
+export const pageSteps = defineSteps<ChecklistWorld>((define) => {
+  navigate(define)
+  inspectLists(define)
+  inspectResponses(define)
 })

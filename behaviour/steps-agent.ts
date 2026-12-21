@@ -30,7 +30,9 @@ async function heldAgainst(w: ChecklistWorld, list: string, n: number): Promise<
   if (held.length !== n) throw new Error(`${list} is held against ${JSON.stringify(held)}`)
 }
 
-export const agentSteps = defineSteps<ChecklistWorld>((define) => {
+type Define = Parameters<Parameters<typeof defineSteps<ChecklistWorld>>[0]>[0]
+
+function readLists(define: Define) {
   /* ------------------------------------------------------------ reading */
 
   define('the agent reads every checklist', (w) => w.call('checklists', {}))
@@ -46,7 +48,9 @@ export const agentSteps = defineSteps<ChecklistWorld>((define) => {
   define('the agent reads the checklists for the merge request {string}', (w, ref) => w.call('checklists', { ref: String(ref), type: 'mr' }))
   define('the agent reads the checklist {string}', (w, list) => w.call('checklists', { checklist: w.listId(String(list)) }))
   define('the agent reads the storage', (w) => w.call('storage', {}))
+}
 
+function writeLists(define: Define) {
   /* ------------------------------------------------------------ making and changing lists */
 
   define('the agent creates the one-off checklist {string}', async (w, name) => {
@@ -99,7 +103,9 @@ export const agentSteps = defineSteps<ChecklistWorld>((define) => {
   define('the agent takes back its answer to {string} on {string} for {string}', (w, line, list, ref) =>
     check(w, String(line), String(list), String(ref), { done: false }),
   )
+}
 
+function checkReplies(define: Define) {
   /* ------------------------------------------------------------ what it is told */
 
   define('the agent reads {string}', (w, said) => {
@@ -126,4 +132,10 @@ export const agentSteps = defineSteps<ChecklistWorld>((define) => {
     const removing = tools.filter((one) => /forget|remove|delete|purge/.test(one))
     if (removing.length) throw new Error(`the door offers ${removing.join(', ')}`)
   })
+}
+
+export const agentSteps = defineSteps<ChecklistWorld>((define) => {
+  readLists(define)
+  writeLists(define)
+  checkReplies(define)
 })
