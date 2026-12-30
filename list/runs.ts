@@ -47,6 +47,7 @@ export interface RunItem {
   /** What the run is, in its asker's words: the item reads "Tests pass: <label>". */
   label: string
   state: RunResultState
+  outcomeUnknown?: true
   /** Done, as far as the run says: the newest run of this label passed. Never set by a person. */
   passed: boolean
   kind: RunResultKind
@@ -80,6 +81,7 @@ export function runItemsOf(runs: readonly PublishedRun[], ref: string, hidden: R
   return latestRuns(runs, ref).map((run) => ({
     label: run.label,
     state: run.state,
+    ...('outcomeUnknown' in run && run.outcomeUnknown === true ? { outcomeUnknown: true as const } : {}),
     passed: run.state === 'passed',
     kind: run.kind,
     from: run.from,

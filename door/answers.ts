@@ -19,7 +19,7 @@ import { type TickState, TICK_STATES, stateOf } from '../list/shapes.ts'
 import { type Fact, FACT_NAMES } from '../list/evidence.ts'
 import { type Choices, choicesOf } from '../list/choices.ts'
 import { runsFor, type RunItem } from '../list/runs.ts'
-import { FROM_A_RUN, runItemText, RUN_STATE_WORDS } from '../list/run-words.ts'
+import { FROM_A_RUN, runItemText, runStateWords, UNKNOWN_GUIDANCE } from '../list/run-words.ts'
 import { type ChecklistListsJson, type ChecklistJson } from 'kehikot-module-protocol'
 import { aimed } from './targets.ts'
 import { NAMED_TARGETS } from './request.ts'
@@ -237,7 +237,8 @@ function runsBlock(runs: readonly RunItem[]): string[] {
     `  Automatic, ${FROM_A_RUN} (ticked by the run, not by hand; check_item cannot tick them):`,
     ...runs.map(
       (one) =>
-        `    [${mark(one)}] ${runItemText(one.label, one.kind)} — ${RUN_STATE_WORDS[one.state].toLowerCase()}`
+        `    [${mark(one)}] ${runItemText(one.label, one.kind)} — ${runStateWords(one).toLowerCase()}`
+        + (one.outcomeUnknown ? `. ${UNKNOWN_GUIDANCE}` : '')
         + `${one.exit !== null ? `, exit ${one.exit}` : ''} (automatic, published in .kehikot/${one.from}/)`
         + `${one.hidden ? ' — hidden on the page by a person' : ''}`,
     ),

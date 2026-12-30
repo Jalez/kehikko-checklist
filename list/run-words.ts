@@ -22,6 +22,12 @@ export const RUN_STATE_WORDS: Record<RunResultState, string> = {
   cancelled: 'Cancelled',
 }
 
+export function runStateWords(item: { state: RunResultState; outcomeUnknown?: true }): string {
+  return item.outcomeUnknown ? 'Outcome unknown' : RUN_STATE_WORDS[item.state]
+}
+
+export const UNKNOWN_GUIDANCE = 'The job may still be running. Check the worker before retrying.'
+
 /** Where an item came from, said on it so it is never read as a line somebody typed. */
 export const FROM_A_RUN = 'from a run'
 
