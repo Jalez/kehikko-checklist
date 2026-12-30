@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { RunItem } from '@/store/ask.ts'
-import { FROM_A_RUN, NO_HAND_TICK, RUN_STATE_WORDS, runItemText } from '../../list/run-words.ts'
+import { FROM_A_RUN, NO_HAND_TICK, runStateWords, UNKNOWN_GUIDANCE, runItemText } from '../../list/run-words.ts'
 
 import { cn } from '@/lib/utils.ts'
 
@@ -81,7 +81,7 @@ function RunRow({ one, refName, busy, snap, onHide }: {
       className={cn('border-t px-2 py-1.5 first:border-t-0', snap && 'snap-start', one.hidden && 'opacity-70')}
     >
       {/* Not a button and not a checkbox: nothing here ticks it. `title` says why. */}
-      <div className="flex w-full min-w-0 items-start gap-1.5" title={NO_HAND_TICK}>
+      <div className="flex w-full min-w-0 items-start gap-1.5" title={one.outcomeUnknown ? UNKNOWN_GUIDANCE : NO_HAND_TICK}>
         <span
           aria-hidden="true"
           data-mark
@@ -90,7 +90,7 @@ function RunRow({ one, refName, busy, snap, onHide }: {
             RUN_MARK_STYLE[one.state],
           )}
         >
-          {RUN_MARKS[one.state]}
+          {one.outcomeUnknown ? '?' : RUN_MARKS[one.state]}
         </span>
         <span
           className={cn(
@@ -100,12 +100,13 @@ function RunRow({ one, refName, busy, snap, onHide }: {
         >
           {runItemText(one.label, one.kind)}
         </span>
-        <span className="sr-only">{`${RUN_STATE_WORDS[one.state].toLowerCase()}, ${FROM_A_RUN}, not ticked by hand`}</span>
+        <span className="sr-only">{`${runStateWords(one).toLowerCase()}, ${FROM_A_RUN}, not ticked by hand`}</span>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-1 pl-[1.375rem] text-[0.65rem] leading-4 text-muted-foreground">
         <span className="font-semibold" data-state-word>
-          {RUN_STATE_WORDS[one.state]}
+          {runStateWords(one)}
         </span>
+        {one.outcomeUnknown && <span>{UNKNOWN_GUIDANCE}</span>}
         <span data-from-run>
           <span aria-hidden="true">⚙ </span>
           {FROM_A_RUN}
